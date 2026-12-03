@@ -19,19 +19,22 @@ internal class IdentityService(
     private val clock: Clock,
     private val sessionLifetime: Duration,
     private val idGenerator: () -> UUID = UUID::randomUUID,
-) : IdentityUseCases, IdentityApi, IdentityAuthentication {
+) : IdentityUseCases,
+    IdentityApi,
+    IdentityAuthentication {
     override fun register(command: RegisterAccountCommand): Account {
         validateRegistration(command)
-        val account = NewAccount(
-            id = idGenerator(),
-            publicId = idGenerator().toString(),
-            login = command.login,
-            displayName = command.displayName.trim(),
-            passwordHash = passwordHasher.hash(command.password),
-            roles = command.roles,
-            createdAt = clock.instant(),
-            billingTimeZone = command.billingTimeZone,
-        )
+        val account =
+            NewAccount(
+                id = idGenerator(),
+                publicId = idGenerator().toString(),
+                login = command.login,
+                displayName = command.displayName.trim(),
+                passwordHash = passwordHasher.hash(command.password),
+                roles = command.roles,
+                createdAt = clock.instant(),
+                billingTimeZone = command.billingTimeZone,
+            )
 
         return try {
             transactions.inTransaction {
@@ -46,9 +49,10 @@ internal class IdentityService(
     }
 
     override fun login(command: LoginCommand): LoginResult {
-        val credentials = transactions.inTransaction {
-            accounts.findCredentialsByLogin(command.login)
-        } ?: throw InvalidCredentialsException()
+        val credentials =
+            transactions.inTransaction {
+                accounts.findCredentialsByLogin(command.login)
+            } ?: throw InvalidCredentialsException()
 
         if (!passwordHasher.verify(command.password, credentials.passwordHash)) {
             throw InvalidCredentialsException()
@@ -56,13 +60,14 @@ internal class IdentityService(
 
         val now = clock.instant()
         val token = tokenGenerator.generate()
-        val session = Session(
-            id = idGenerator(),
-            accountId = credentials.account.id,
-            tokenHash = tokenHasher.hash(token),
-            createdAt = now,
-            expiresAt = now.plus(sessionLifetime),
-        )
+        val session =
+            Session(
+                id = idGenerator(),
+                accountId = credentials.account.id,
+                tokenHash = tokenHasher.hash(token),
+                createdAt = now,
+                expiresAt = now.plus(sessionLifetime),
+            )
         transactions.inTransaction {
             sessions.create(session)
         }
@@ -73,8 +78,9 @@ internal class IdentityService(
     override fun resolveSession(token: String): AuthenticatedSession? {
         if (token.isBlank()) return null
         return transactions.inTransaction {
-            val session = sessions.findValidByTokenHash(tokenHasher.hash(token), clock.instant())
-                ?: return@inTransaction null
+            val session =
+                sessions.findValidByTokenHash(tokenHasher.hash(token), clock.instant())
+                    ?: return@inTransaction null
             val account = accounts.findById(session.accountId) ?: return@inTransaction null
             AuthenticatedSession(session.id, account)
         }
@@ -86,7 +92,10 @@ internal class IdentityService(
         }
     }
 
-    override fun updateBillingTimeZone(accountId: UUID, billingTimeZone: String): Account {
+    override fun updateBillingTimeZone(
+        accountId: UUID,
+        billingTimeZone: String,
+    ): Account {
         validateBillingTimeZone(billingTimeZone)
         return transactions.inTransaction {
             accounts.findById(accountId) ?: throw RegistrationValidationException("account_not_found")

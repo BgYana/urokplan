@@ -11,11 +11,11 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
 import urokplan.identity.application.IdentityAuthentication
-import urokplan.identity.http.requireAuthenticated
 import urokplan.relationships.application.RelationshipErrorKind
 import urokplan.relationships.application.RelationshipException
 import urokplan.relationships.application.RelationshipUseCases
 import urokplan.relationships.domain.ConnectionType
+import urokplan.transport.http.auth.requireAuthenticated
 import java.util.UUID
 
 fun Route.relationshipRoutes(
@@ -27,11 +27,12 @@ fun Route.relationshipRoutes(
             val session = call.requireAuthenticated(authentication) ?: return@post
             val request = call.receiveOrReject<CreateLearningRequest>() ?: return@post
             call.executeRelationship(HttpStatusCode.Created) {
-                useCases.createLearningRequest(
-                    actorId = session.account.id,
-                    targetPublicId = request.targetPublicId,
-                    actingAs = request.toActingRole(),
-                ).toResponse()
+                useCases
+                    .createLearningRequest(
+                        actorId = session.account.id,
+                        targetPublicId = request.targetPublicId,
+                        actingAs = request.toActingRole(),
+                    ).toResponse()
             }
         }
         relationshipLifecycleRoutes(useCases, authentication, ConnectionType.LEARNING)
@@ -42,11 +43,12 @@ fun Route.relationshipRoutes(
             val session = call.requireAuthenticated(authentication) ?: return@post
             val request = call.receiveOrReject<CreateGuardianRequest>() ?: return@post
             call.executeRelationship(HttpStatusCode.Created) {
-                useCases.createGuardianRequest(
-                    actorId = session.account.id,
-                    targetPublicId = request.targetPublicId,
-                    actingAs = request.toActingRole(),
-                ).toResponse()
+                useCases
+                    .createGuardianRequest(
+                        actorId = session.account.id,
+                        targetPublicId = request.targetPublicId,
+                        actingAs = request.toActingRole(),
+                    ).toResponse()
             }
         }
         relationshipLifecycleRoutes(useCases, authentication, ConnectionType.GUARDIAN)
@@ -112,12 +114,13 @@ private suspend fun ApplicationCall.executeRelationship(
     try {
         respond(successStatus, block())
     } catch (exception: RelationshipException) {
-        val status = when (exception.kind) {
-            RelationshipErrorKind.BAD_REQUEST -> HttpStatusCode.BadRequest
-            RelationshipErrorKind.FORBIDDEN -> HttpStatusCode.Forbidden
-            RelationshipErrorKind.NOT_FOUND -> HttpStatusCode.NotFound
-            RelationshipErrorKind.CONFLICT -> HttpStatusCode.Conflict
-        }
+        val status =
+            when (exception.kind) {
+                RelationshipErrorKind.BAD_REQUEST -> HttpStatusCode.BadRequest
+                RelationshipErrorKind.FORBIDDEN -> HttpStatusCode.Forbidden
+                RelationshipErrorKind.NOT_FOUND -> HttpStatusCode.NotFound
+                RelationshipErrorKind.CONFLICT -> HttpStatusCode.Conflict
+            }
         respond(status, RelationshipErrorResponse(exception.errorCode))
     }
 }

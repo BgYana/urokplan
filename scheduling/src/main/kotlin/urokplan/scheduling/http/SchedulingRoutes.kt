@@ -11,12 +11,13 @@ import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import io.ktor.server.routing.route
+import kotlinx.coroutines.CancellationException
 import urokplan.identity.application.IdentityAuthentication
-import urokplan.identity.http.requireAuthenticated
 import urokplan.scheduling.application.SchedulingErrorKind
 import urokplan.scheduling.application.SchedulingException
 import urokplan.scheduling.application.SchedulingUseCases
 import urokplan.scheduling.domain.ChangeScope
+import urokplan.transport.http.auth.requireAuthenticated
 import java.time.Instant
 import java.util.UUID
 
@@ -37,9 +38,10 @@ fun Route.schedulingRoutes(
             val session = call.requireAuthenticated(authentication) ?: return@get
             val from = call.parseInstantParameter("from") ?: return@get
             val to = call.parseInstantParameter("to") ?: return@get
-            val courseId = call.parameters["courseId"]?.let {
-                runCatching { UUID.fromString(it) }.getOrNull() ?: return@get call.invalidRequest()
-            }
+            val courseId =
+                call.parameters["courseId"]?.let {
+                    runCatching { UUID.fromString(it) }.getOrNull() ?: return@get call.invalidRequest()
+                }
             call.executeScheduling {
                 useCases.listLessons(session.account.id, from, to, courseId).map { it.toResponse() }
             }
@@ -90,7 +92,11 @@ fun Route.schedulingRoutes(
 }
 
 private suspend inline fun <reified T : Any> ApplicationCall.receiveOrReject(): T? =
-    runCatching { receive<T>() }.getOrElse {
+    try {
+        receive<T>()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (_: Exception) {
         invalidRequest()
         null
     }
@@ -119,17 +125,18 @@ private suspend fun ApplicationCall.invalidRequest() {
 
 private suspend fun ApplicationCall.executeScheduling(
     successStatus: HttpStatusCode = HttpStatusCode.OK,
-    block: () -> Any,
+    block: suspend () -> Any,
 ) {
     try {
         respond(successStatus, block())
     } catch (exception: SchedulingException) {
-        val status = when (exception.kind) {
-            SchedulingErrorKind.BAD_REQUEST -> HttpStatusCode.BadRequest
-            SchedulingErrorKind.FORBIDDEN -> HttpStatusCode.Forbidden
-            SchedulingErrorKind.NOT_FOUND -> HttpStatusCode.NotFound
-            SchedulingErrorKind.CONFLICT -> HttpStatusCode.Conflict
-        }
+        val status =
+            when (exception.kind) {
+                SchedulingErrorKind.BAD_REQUEST -> HttpStatusCode.BadRequest
+                SchedulingErrorKind.FORBIDDEN -> HttpStatusCode.Forbidden
+                SchedulingErrorKind.NOT_FOUND -> HttpStatusCode.NotFound
+                SchedulingErrorKind.CONFLICT -> HttpStatusCode.Conflict
+            }
         respond(status, SchedulingErrorResponse(exception.errorCode))
     }
 }

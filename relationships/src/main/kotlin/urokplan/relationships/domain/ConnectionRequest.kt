@@ -14,6 +14,5 @@ data class ConnectionRequest(
     val decidedAt: Instant? = null,
     val decidedBy: UUID? = null,
 ) {
-    fun recipientAccountId(): UUID =
-        if (requesterAccountId == ownerAccountId) studentAccountId else ownerAccountId
+    fun recipientAccountId(): UUID = if (requesterAccountId == ownerAccountId) studentAccountId else ownerAccountId
 }

@@ -15,8 +15,9 @@ import urokplan.courses.application.CourseErrorKind
 import urokplan.courses.application.CourseException
 import urokplan.courses.application.CourseUseCases
 import urokplan.courses.application.CreateGroupCommand
+import urokplan.courses.application.GroupOperationPendingException
 import urokplan.identity.application.IdentityAuthentication
-import urokplan.identity.http.requireAuthenticated
+import urokplan.transport.http.auth.requireAuthenticated
 import java.util.UUID
 
 fun Route.courseRoutes(
@@ -64,7 +65,8 @@ fun Route.courseRoutes(
             val courseId = call.requireUuid("courseId") ?: return@patch
             val request = call.receiveOrReject<UpdatePriceRequest>() ?: return@patch
             call.executeCourse {
-                useCases.updateAllEnrollmentPrices(session.account.id, courseId, request.priceMinor)
+                useCases
+                    .updateAllEnrollmentPrices(session.account.id, courseId, request.priceMinor)
                     .map { it.toResponse() }
             }
         }
@@ -74,7 +76,8 @@ fun Route.courseRoutes(
             val studentPublicId = call.parameters["studentPublicId"] ?: return@patch call.invalidId()
             val request = call.receiveOrReject<UpdatePriceRequest>() ?: return@patch
             call.executeCourse {
-                useCases.updateEnrollmentPrice(session.account.id, courseId, studentPublicId, request.priceMinor)
+                useCases
+                    .updateEnrollmentPrice(session.account.id, courseId, studentPublicId, request.priceMinor)
                     .toResponse()
             }
         }
@@ -93,13 +96,15 @@ fun Route.courseRoutes(
         post {
             val session = call.requireAuthenticated(authentication) ?: return@post
             val request = call.receiveOrReject<CreateGroupRequest>() ?: return@post
-            val courseId = runCatching { UUID.fromString(request.courseId) }.getOrNull()
-                ?: return@post call.invalidId()
+            val courseId =
+                runCatching { UUID.fromString(request.courseId) }.getOrNull()
+                    ?: return@post call.invalidId()
             call.executeCourse(HttpStatusCode.Created) {
-                useCases.createGroup(
-                    session.account.id,
-                    CreateGroupCommand(courseId, request.name, request.callLink),
-                ).toResponse()
+                useCases
+                    .createGroup(
+                        session.account.id,
+                        CreateGroupCommand(courseId, request.name, request.callLink),
+                    ).toResponse()
             }
         }
         get {
@@ -148,7 +153,7 @@ private suspend inline fun <reified T : Any> ApplicationCall.receiveOrReject(): 
         null
     }
 
-private suspend fun ApplicationCall.requireUuid(parameter: String): UUID? {
+internal suspend fun ApplicationCall.requireUuid(parameter: String): UUID? {
     val id = parameters[parameter]?.let { runCatching { UUID.fromString(it) }.getOrNull() }
     if (id == null) invalidId()
     return id
@@ -158,7 +163,7 @@ private suspend fun ApplicationCall.invalidId() {
     respond(HttpStatusCode.BadRequest, CourseErrorResponse("invalid_id"))
 }
 
-private suspend fun ApplicationCall.executeCourse(
+internal suspend fun ApplicationCall.executeCourse(
     successStatus: HttpStatusCode = HttpStatusCode.OK,
     block: () -> Any,
 ) {
@@ -169,13 +174,19 @@ private suspend fun ApplicationCall.executeCourse(
         } else {
             respond(successStatus, block())
         }
+    } catch (exception: GroupOperationPendingException) {
+        val statusUrl = "/api/group-operations/${exception.operationId}"
+        response.headers.append("Location", statusUrl)
+        response.headers.append("Retry-After", "1")
+        respond(HttpStatusCode.Accepted, GroupOperationAcceptedResponse(exception.operationId.toString(), statusUrl))
     } catch (exception: CourseException) {
-        val status = when (exception.kind) {
-            CourseErrorKind.BAD_REQUEST -> HttpStatusCode.BadRequest
-            CourseErrorKind.FORBIDDEN -> HttpStatusCode.Forbidden
-            CourseErrorKind.NOT_FOUND -> HttpStatusCode.NotFound
-            CourseErrorKind.CONFLICT -> HttpStatusCode.Conflict
-        }
+        val status =
+            when (exception.kind) {
+                CourseErrorKind.BAD_REQUEST -> HttpStatusCode.BadRequest
+                CourseErrorKind.FORBIDDEN -> HttpStatusCode.Forbidden
+                CourseErrorKind.NOT_FOUND -> HttpStatusCode.NotFound
+                CourseErrorKind.CONFLICT -> HttpStatusCode.Conflict
+            }
         respond(status, CourseErrorResponse(exception.errorCode))
     }
 }

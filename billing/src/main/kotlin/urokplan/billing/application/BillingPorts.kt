@@ -8,10 +8,15 @@ enum class ProviderPaymentStatus {
 
 interface PaymentProvider {
     val name: String
+
     fun createPayment(command: CreateProviderPayment): ProviderPayment
+
     fun getPaymentResult(providerPaymentId: String): ProviderPaymentResult
 }
 
 interface MockPaymentProviderControl {
-    fun setPaymentResult(providerPaymentId: String, outcome: MockPaymentOutcome)
+    fun setPaymentResult(
+        providerPaymentId: String,
+        outcome: MockPaymentOutcome,
+    )
 }

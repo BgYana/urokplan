@@ -10,10 +10,10 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.post
 import io.ktor.server.routing.put
 import urokplan.identity.application.IdentityAuthentication
-import urokplan.identity.http.requireAuthenticated
 import urokplan.learning.application.LearningErrorKind
 import urokplan.learning.application.LearningException
 import urokplan.learning.application.LearningUseCases
+import urokplan.transport.http.auth.requireAuthenticated
 import java.util.UUID
 
 fun Route.learningRoutes(
@@ -162,12 +162,13 @@ private suspend fun ApplicationCall.executeLearning(
     try {
         respond(successStatus, block())
     } catch (exception: LearningException) {
-        val status = when (exception.kind) {
-            LearningErrorKind.BAD_REQUEST -> HttpStatusCode.BadRequest
-            LearningErrorKind.FORBIDDEN -> HttpStatusCode.Forbidden
-            LearningErrorKind.NOT_FOUND -> HttpStatusCode.NotFound
-            LearningErrorKind.CONFLICT -> HttpStatusCode.Conflict
-        }
+        val status =
+            when (exception.kind) {
+                LearningErrorKind.BAD_REQUEST -> HttpStatusCode.BadRequest
+                LearningErrorKind.FORBIDDEN -> HttpStatusCode.Forbidden
+                LearningErrorKind.NOT_FOUND -> HttpStatusCode.NotFound
+                LearningErrorKind.CONFLICT -> HttpStatusCode.Conflict
+            }
         respond(status, LearningErrorResponse(exception.errorCode))
     }
 }

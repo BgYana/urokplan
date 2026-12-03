@@ -6,6 +6,14 @@ import java.util.UUID
 
 interface SessionRepository {
     fun create(session: Session)
-    fun findValidByTokenHash(tokenHash: String, now: Instant): Session?
-    fun revoke(sessionId: UUID, revokedAt: Instant)
+
+    fun findValidByTokenHash(
+        tokenHash: String,
+        now: Instant,
+    ): Session?
+
+    fun revoke(
+        sessionId: UUID,
+        revokedAt: Instant,
+    )
 }

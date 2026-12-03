@@ -23,16 +23,17 @@ class IdentityModule private constructor(
             transactions: TransactionRunner,
             clock: Clock,
         ): IdentityModule {
-            val service = IdentityService(
-                transactions = transactions,
-                accounts = ExposedAccountRepository(),
-                sessions = ExposedSessionRepository(),
-                passwordHasher = Argon2PasswordHasher(),
-                tokenGenerator = SecureSessionTokenGenerator(),
-                tokenHasher = Sha256SessionTokenHasher(),
-                clock = clock,
-                sessionLifetime = Duration.ofDays(30),
-            )
+            val service =
+                IdentityService(
+                    transactions = transactions,
+                    accounts = ExposedAccountRepository(),
+                    sessions = ExposedSessionRepository(),
+                    passwordHasher = Argon2PasswordHasher(),
+                    tokenGenerator = SecureSessionTokenGenerator(),
+                    tokenHasher = Sha256SessionTokenHasher(),
+                    clock = clock,
+                    sessionLifetime = Duration.ofDays(30),
+                )
             return IdentityModule(useCases = service, api = service, authentication = service)
         }
     }

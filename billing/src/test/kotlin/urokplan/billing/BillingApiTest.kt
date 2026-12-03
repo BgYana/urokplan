@@ -13,7 +13,6 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.install
-import io.ktor.server.plugins.contentnegotiation.ContentNegotiation as ServerContentNegotiation
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
@@ -27,11 +26,11 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.TestInstance
 import org.testcontainers.containers.PostgreSQLContainer
-import urokplan.billing.http.CreatePaymentRequest
 import urokplan.billing.http.BillingErrorResponse
+import urokplan.billing.http.CreatePaymentRequest
+import urokplan.billing.http.MockPaymentResultResponse
 import urokplan.billing.http.PaymentResponse
 import urokplan.billing.http.PaymentSummaryResponse
-import urokplan.billing.http.MockPaymentResultResponse
 import urokplan.billing.http.ResolvePaymentRequest
 import urokplan.billing.http.billingRoutes
 import urokplan.billing.http.mockPaymentRoutes
@@ -53,8 +52,8 @@ import urokplan.identity.http.RegisterAccountRequest
 import urokplan.identity.http.identityRoutes
 import urokplan.relationships.RelationshipsModule
 import urokplan.relationships.http.ConnectionRequestResponse
-import urokplan.relationships.http.CreateLearningRequest
 import urokplan.relationships.http.CreateGuardianRequest
+import urokplan.relationships.http.CreateLearningRequest
 import urokplan.relationships.http.GuardianActingRoleDto
 import urokplan.relationships.http.LearningActingRoleDto
 import urokplan.relationships.http.relationshipRoutes
@@ -68,6 +67,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
 import kotlin.test.assertEquals
+import io.ktor.server.plugins.contentnegotiation.ContentNegotiation as ServerContentNegotiation
 
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class BillingApiTest {
@@ -84,10 +84,11 @@ class BillingApiTest {
     @BeforeEach
     fun connectDatabase() {
         clock = MutableClock(Instant.parse("2026-01-01T00:00:00Z"))
-        database = DatabaseFactory.start(
-            DatabaseConfig(postgres.jdbcUrl, postgres.username, postgres.password, 2),
-            changelog = "db/changelog/billing-test-master.yaml",
-        )
+        database =
+            DatabaseFactory.start(
+                DatabaseConfig(postgres.jdbcUrl, postgres.username, postgres.password, 2),
+                changelog = "db/changelog/billing-test-master.yaml",
+            )
         database.transaction {
             exec(
                 "TRUNCATE TABLE billing.lesson_charges, billing.ledger_entries, billing.payments, billing.balances, " +
@@ -103,91 +104,98 @@ class BillingApiTest {
     fun closeDatabase() = database.close()
 
     @Test
-    fun `successful result covers oldest debts once and failed result changes nothing`() = testApplication {
-        val fixture = applicationWithFixture()
-        val client = jsonClient()
-        client.createLesson(fixture, "2026-01-02T10:00:00Z")
-        client.createLesson(fixture, "2026-01-03T10:00:00Z")
-        clock.current = Instant.parse("2026-01-04T00:00:00Z")
+    fun `successful result covers oldest debts once and failed result changes nothing`() =
+        testApplication {
+            val fixture = applicationWithFixture()
+            val client = jsonClient()
+            client.createLesson(fixture, "2026-01-02T10:00:00Z")
+            client.createLesson(fixture, "2026-01-03T10:00:00Z")
+            clock.current = Instant.parse("2026-01-04T00:00:00Z")
 
-        val pending = client.createPayment(fixture, 5)
-        assertEquals("mock", pending.providerName)
-        assertEquals("mock-${pending.id}", pending.providerPaymentId)
-        assertEquals(null, pending.confirmationUrl)
-        val before = client.summary(fixture)
-        assertEquals(0, before.availableUnits)
-        assertEquals(listOf("OPEN", "OPEN"), before.charges.map { it.status })
-        assertEquals(listOf(true, true), before.charges.map { it.overdue })
+            val pending = client.createPayment(fixture, 5)
+            assertEquals("mock", pending.providerName)
+            assertEquals("mock-${pending.id}", pending.providerPaymentId)
+            assertEquals(null, pending.confirmationUrl)
+            val before = client.summary(fixture)
+            assertEquals(0, before.availableUnits)
+            assertEquals(listOf("OPEN", "OPEN"), before.charges.map { it.status })
+            assertEquals(listOf(true, true), before.charges.map { it.overdue })
 
-        val concurrentResults = coroutineScope {
-            List(2) {
-                async { client.resolvePayment(pending.providerPaymentId, "SUCCESS") }
-            }.awaitAll()
+            val concurrentResults =
+                coroutineScope {
+                    List(2) {
+                        async { client.resolvePayment(pending.providerPaymentId, "SUCCESS") }
+                    }.awaitAll()
+                }
+            assertEquals(listOf("SUCCEEDED", "SUCCEEDED"), concurrentResults.map { it.status })
+            val after = client.summary(fixture)
+            assertEquals(3, after.availableUnits)
+            assertEquals(listOf("COVERED", "COVERED"), after.charges.map { it.status })
+
+            client.resolvePayment(pending.providerPaymentId, "SUCCESS")
+            val topUps =
+                database.transaction {
+                    exec("SELECT COUNT(*) FROM billing.ledger_entries WHERE type = 'TOP_UP'") { rows ->
+                        rows.next()
+                        rows.getInt(1)
+                    }
+                }
+            assertEquals(1, topUps)
+
+            val failed = client.createPayment(fixture, 2)
+            assertEquals("FAILED", client.resolvePayment(failed.providerPaymentId, "FAILURE").status)
+            assertEquals(3, client.summary(fixture).availableUnits)
         }
-        assertEquals(listOf("SUCCEEDED", "SUCCEEDED"), concurrentResults.map { it.status })
-        val after = client.summary(fixture)
-        assertEquals(3, after.availableUnits)
-        assertEquals(listOf("COVERED", "COVERED"), after.charges.map { it.status })
-
-        client.resolvePayment(pending.providerPaymentId, "SUCCESS")
-        val topUps = database.transaction {
-            exec("SELECT COUNT(*) FROM billing.ledger_entries WHERE type = 'TOP_UP'") { rows ->
-                rows.next()
-                rows.getInt(1)
-            }
-        }
-        assertEquals(1, topUps)
-
-        val failed = client.createPayment(fixture, 2)
-        assertEquals("FAILED", client.resolvePayment(failed.providerPaymentId, "FAILURE").status)
-        assertEquals(3, client.summary(fixture).availableUnits)
-    }
 
     @Test
-    fun `attendance correction refunds and reapplies unit with immutable ledger`() = testApplication {
-        val fixture = applicationWithFixture()
-        val client = jsonClient()
-        val lesson = client.createLesson(fixture, "2026-01-02T10:00:00Z")
-        val payment = client.createPayment(fixture, 1)
-        client.resolvePayment(payment.providerPaymentId, "SUCCESS")
-        clock.current = Instant.parse("2026-01-02T12:00:00Z")
+    fun `attendance correction refunds and reapplies unit with immutable ledger`() =
+        testApplication {
+            val fixture = applicationWithFixture()
+            val client = jsonClient()
+            val lesson = client.createLesson(fixture, "2026-01-02T10:00:00Z")
+            val payment = client.createPayment(fixture, 1)
+            client.resolvePayment(payment.providerPaymentId, "SUCCESS")
+            clock.current = Instant.parse("2026-01-02T12:00:00Z")
 
-        assertEquals(0, client.summary(fixture).availableUnits)
-        client.updateAttendance(fixture, lesson.id, "EXCUSED_ABSENCE")
-        val refunded = client.summary(fixture)
-        assertEquals(1, refunded.availableUnits)
-        assertEquals("WAIVED", refunded.charges.single().status)
+            assertEquals(0, client.summary(fixture).availableUnits)
+            client.updateAttendance(fixture, lesson.id, "EXCUSED_ABSENCE")
+            val refunded = client.summary(fixture)
+            assertEquals(1, refunded.availableUnits)
+            assertEquals("WAIVED", refunded.charges.single().status)
 
-        client.updateAttendance(fixture, lesson.id, "PRESENT")
-        val reapplied = client.summary(fixture)
-        assertEquals(0, reapplied.availableUnits)
-        assertEquals("COVERED", reapplied.charges.single().status)
-        assertEquals(
-            listOf("TOP_UP", "CONSUMPTION", "REFUND", "CONSUMPTION"),
-            reapplied.ledger.map { it.type },
-        )
-    }
+            client.updateAttendance(fixture, lesson.id, "PRESENT")
+            val reapplied = client.summary(fixture)
+            assertEquals(0, reapplied.availableUnits)
+            assertEquals("COVERED", reapplied.charges.single().status)
+            assertEquals(
+                listOf("TOP_UP", "CONSUMPTION", "REFUND", "CONSUMPTION"),
+                reapplied.ledger.map { it.type },
+            )
+        }
 
     @Test
-    fun `linked parent can create payment but teacher cannot`() = testApplication {
-        val fixture = applicationWithFixture()
-        val client = jsonClient()
-        val parentPayment = client.post("/api/payments") {
-            bearer(fixture.parentToken)
-            contentType(ContentType.Application.Json)
-            setBody(CreatePaymentRequest(fixture.course.id, fixture.student.publicId, 2))
-        }
-        assertEquals(HttpStatusCode.Created, parentPayment.status)
-        assertEquals(fixture.parent.publicId, parentPayment.body<PaymentResponse>().payerPublicId)
+    fun `linked parent can create payment but teacher cannot`() =
+        testApplication {
+            val fixture = applicationWithFixture()
+            val client = jsonClient()
+            val parentPayment =
+                client.post("/api/payments") {
+                    bearer(fixture.parentToken)
+                    contentType(ContentType.Application.Json)
+                    setBody(CreatePaymentRequest(fixture.course.id, fixture.student.publicId, 2))
+                }
+            assertEquals(HttpStatusCode.Created, parentPayment.status)
+            assertEquals(fixture.parent.publicId, parentPayment.body<PaymentResponse>().payerPublicId)
 
-        val teacherPayment = client.post("/api/payments") {
-            bearer(fixture.teacherToken)
-            contentType(ContentType.Application.Json)
-            setBody(CreatePaymentRequest(fixture.course.id, fixture.student.publicId, 2))
+            val teacherPayment =
+                client.post("/api/payments") {
+                    bearer(fixture.teacherToken)
+                    contentType(ContentType.Application.Json)
+                    setBody(CreatePaymentRequest(fixture.course.id, fixture.student.publicId, 2))
+                }
+            assertEquals(HttpStatusCode.Forbidden, teacherPayment.status)
+            assertEquals("student_or_parent_required", teacherPayment.body<BillingErrorResponse>().code)
         }
-        assertEquals(HttpStatusCode.Forbidden, teacherPayment.status)
-        assertEquals("student_or_parent_required", teacherPayment.body<BillingErrorResponse>().code)
-    }
 
     private suspend fun ApplicationTestBuilder.applicationWithFixture(): Fixture {
         val identity = IdentityModule.create(database, clock)
@@ -195,12 +203,29 @@ class BillingApiTest {
         val groupSchedules = SchedulingModule.createGroupScheduleUpdater(database, clock)
         val courses = CoursesModule.create(database, identity.api, relationships.api, clock, groupSchedules)
         val attendanceBilling = BillingModule.createAttendanceUpdater(database, clock)
-        val scheduling = SchedulingModule.create(
-            database, identity.api, relationships.api, courses.api, attendanceBilling, clock,
-        )
-        val billing = BillingModule.create(
-            database, identity.api, relationships.api, courses.api, scheduling.api, clock,
-        )
+        val scheduling =
+            SchedulingModule.create(
+                database,
+                identity.api,
+                relationships.api,
+                courses.api,
+                attendanceBilling,
+                clock,
+                object : urokplan.scheduling.application.ScheduleReferenceReader {
+                    override suspend fun findCourse(id: java.util.UUID) = courses.api.findCourse(id)
+
+                    override suspend fun findAccountsByIds(ids: Set<java.util.UUID>) = identity.api.findAccountsByIds(ids)
+                },
+            )
+        val billing =
+            BillingModule.create(
+                database,
+                identity.api,
+                relationships.api,
+                courses.api,
+                scheduling.api,
+                clock,
+            )
         application {
             install(ServerContentNegotiation) { json() }
             routing {
@@ -219,23 +244,29 @@ class BillingApiTest {
         val teacherToken = client.login("billing-teacher")
         val studentToken = client.login("billing-student")
         val parentToken = client.login("billing-parent")
-        val request = client.post("/api/learning-connections/requests") {
-            bearer(teacherToken)
-            contentType(ContentType.Application.Json)
-            setBody(CreateLearningRequest(student.publicId, LearningActingRoleDto.TEACHER))
-        }.body<ConnectionRequestResponse>()
+        val request =
+            client
+                .post("/api/learning-connections/requests") {
+                    bearer(teacherToken)
+                    contentType(ContentType.Application.Json)
+                    setBody(CreateLearningRequest(student.publicId, LearningActingRoleDto.TEACHER))
+                }.body<ConnectionRequestResponse>()
         client.post("/api/learning-connections/requests/${request.id}/accept") { bearer(studentToken) }
-        val guardianRequest = client.post("/api/guardian-connections/requests") {
-            bearer(parentToken)
-            contentType(ContentType.Application.Json)
-            setBody(CreateGuardianRequest(student.publicId, GuardianActingRoleDto.PARENT))
-        }.body<ConnectionRequestResponse>()
+        val guardianRequest =
+            client
+                .post("/api/guardian-connections/requests") {
+                    bearer(parentToken)
+                    contentType(ContentType.Application.Json)
+                    setBody(CreateGuardianRequest(student.publicId, GuardianActingRoleDto.PARENT))
+                }.body<ConnectionRequestResponse>()
         client.post("/api/guardian-connections/requests/${guardianRequest.id}/accept") { bearer(studentToken) }
-        val course = client.post("/api/courses") {
-            bearer(teacherToken)
-            contentType(ContentType.Application.Json)
-            setBody(CreateCourseRequest("Оплата", "Математика", CourseFormatDto.INDIVIDUAL))
-        }.body<CourseResponse>()
+        val course =
+            client
+                .post("/api/courses") {
+                    bearer(teacherToken)
+                    contentType(ContentType.Application.Json)
+                    setBody(CreateCourseRequest("Оплата", "Математика", CourseFormatDto.INDIVIDUAL))
+                }.body<CourseResponse>()
         client.post("/api/courses/${course.id}/enrollments") {
             bearer(teacherToken)
             contentType(ContentType.Application.Json)
@@ -244,18 +275,20 @@ class BillingApiTest {
         return Fixture(teacher, student, parent, teacherToken, studentToken, parentToken, course)
     }
 
-    private fun ApplicationTestBuilder.jsonClient() = createClient {
-        install(ContentNegotiation) { json() }
-    }
+    private fun ApplicationTestBuilder.jsonClient() =
+        createClient {
+            install(ContentNegotiation) { json() }
+        }
 
     private suspend fun io.ktor.client.HttpClient.register(
         login: String,
         role: AccountRoleDto,
         billingTimeZone: String,
-    ): AccountResponse = post("/api/auth/register") {
-        contentType(ContentType.Application.Json)
-        setBody(RegisterAccountRequest(login, login, "strong-password", setOf(role), billingTimeZone))
-    }.body()
+    ): AccountResponse =
+        post("/api/auth/register") {
+            contentType(ContentType.Application.Json)
+            setBody(RegisterAccountRequest(login, login, "strong-password", setOf(role), billingTimeZone))
+        }.body()
 
     private suspend fun io.ktor.client.HttpClient.login(login: String): String =
         post("/api/auth/login") {
@@ -263,7 +296,10 @@ class BillingApiTest {
             setBody(LoginRequest(login, "strong-password"))
         }.body<LoginResponse>().accessToken
 
-    private suspend fun io.ktor.client.HttpClient.createLesson(fixture: Fixture, startsAt: String): LessonResponse =
+    private suspend fun io.ktor.client.HttpClient.createLesson(
+        fixture: Fixture,
+        startsAt: String,
+    ): LessonResponse =
         post("/api/lessons") {
             bearer(fixture.teacherToken)
             contentType(ContentType.Application.Json)
@@ -277,7 +313,10 @@ class BillingApiTest {
             )
         }.body()
 
-    private suspend fun io.ktor.client.HttpClient.createPayment(fixture: Fixture, units: Int): PaymentResponse =
+    private suspend fun io.ktor.client.HttpClient.createPayment(
+        fixture: Fixture,
+        units: Int,
+    ): PaymentResponse =
         post("/api/payments") {
             bearer(fixture.studentToken)
             contentType(ContentType.Application.Json)
@@ -287,10 +326,11 @@ class BillingApiTest {
     private suspend fun io.ktor.client.HttpClient.resolvePayment(
         providerPaymentId: String,
         outcome: String,
-    ): MockPaymentResultResponse = post("/api/mock-payments/$providerPaymentId/result") {
-        contentType(ContentType.Application.Json)
-        setBody(ResolvePaymentRequest(outcome))
-    }.body()
+    ): MockPaymentResultResponse =
+        post("/api/mock-payments/$providerPaymentId/result") {
+            contentType(ContentType.Application.Json)
+            setBody(ResolvePaymentRequest(outcome))
+        }.body()
 
     private suspend fun io.ktor.client.HttpClient.summary(fixture: Fixture): PaymentSummaryResponse =
         get("/api/courses/${fixture.course.id}/students/${fixture.student.publicId}/payment-summary") {
@@ -302,13 +342,14 @@ class BillingApiTest {
         lessonId: String,
         status: String,
     ) {
-        val response = put(
-            "/api/lessons/$lessonId/participants/${fixture.student.publicId}/attendance",
-        ) {
-            bearer(fixture.teacherToken)
-            contentType(ContentType.Application.Json)
-            setBody(UpdateAttendanceRequest(status, "Корректировка оплаты"))
-        }
+        val response =
+            put(
+                "/api/lessons/$lessonId/participants/${fixture.student.publicId}/attendance",
+            ) {
+                bearer(fixture.teacherToken)
+                contentType(ContentType.Application.Json)
+                setBody(UpdateAttendanceRequest(status, "Корректировка оплаты"))
+            }
         assertEquals(HttpStatusCode.OK, response.status)
     }
 
@@ -326,9 +367,13 @@ class BillingApiTest {
         val course: CourseResponse,
     )
 
-    private class MutableClock(var current: Instant) : Clock() {
+    private class MutableClock(
+        var current: Instant,
+    ) : Clock() {
         override fun getZone(): ZoneId = ZoneId.of("UTC")
+
         override fun withZone(zone: ZoneId): Clock = Clock.fixed(current, zone)
+
         override fun instant(): Instant = current
     }
 }

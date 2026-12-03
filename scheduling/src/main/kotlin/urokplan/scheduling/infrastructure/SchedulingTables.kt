@@ -48,6 +48,7 @@ internal object LessonParticipantsTable : Table("scheduling.lesson_participants"
     val attendance = enumerationByName<AttendanceStatus>("attendance", 30)
     val attendanceUpdatedAt = timestamp("attendance_updated_at").nullable()
     val attendanceUpdatedBy = uuid("attendance_updated_by").nullable()
+    val attendanceVersion = long("attendance_version").default(0)
     override val primaryKey = PrimaryKey(lessonId, studentAccountId)
 }
 

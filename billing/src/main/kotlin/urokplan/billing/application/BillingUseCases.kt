@@ -8,10 +8,26 @@ enum class MockPaymentOutcome {
 }
 
 interface BillingUseCases {
-    fun createPayment(actorId: UUID, command: CreatePaymentCommand): PaymentView
-    fun getPayment(actorId: UUID, paymentId: UUID): PaymentView
-    fun getSummary(actorId: UUID, courseId: UUID, studentPublicId: String): PaymentSummaryView
-    fun preview(actorId: UUID, command: PaymentPreviewCommand): PaymentPreviewView
+    fun createPayment(
+        actorId: UUID,
+        command: CreatePaymentCommand,
+    ): PaymentView
+
+    fun getPayment(
+        actorId: UUID,
+        paymentId: UUID,
+    ): PaymentView
+
+    fun getSummary(
+        actorId: UUID,
+        courseId: UUID,
+        studentPublicId: String,
+    ): PaymentSummaryView
+
+    fun preview(
+        actorId: UUID,
+        command: PaymentPreviewCommand,
+    ): PaymentPreviewView
 }
 
 interface PaymentResultHandler {
@@ -19,7 +35,10 @@ interface PaymentResultHandler {
 }
 
 interface MockPaymentUseCases {
-    fun resolvePayment(providerPaymentId: String, outcome: MockPaymentOutcome): PaymentView
+    fun resolvePayment(
+        providerPaymentId: String,
+        outcome: MockPaymentOutcome,
+    ): PaymentView
 }
 
 enum class BillingErrorKind {

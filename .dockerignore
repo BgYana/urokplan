@@ -4,3 +4,11 @@
 **/build
 **/Dockerfile
 postgres-data
+.kotlin
+**/.kotlin
+.idea
+.env
+.env.*
+docs
+**/*.md
+LAB2_LAB3_REQUIREMENTS.txt

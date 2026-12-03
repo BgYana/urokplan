@@ -10,11 +10,13 @@ import io.ktor.server.routing.get
 import io.ktor.server.routing.patch
 import io.ktor.server.routing.post
 import io.ktor.server.routing.route
+import kotlinx.coroutines.CancellationException
 import urokplan.identity.application.IdentityAuthentication
 import urokplan.identity.application.IdentityUseCases
 import urokplan.identity.application.InvalidCredentialsException
 import urokplan.identity.application.LoginAlreadyExistsException
 import urokplan.identity.application.RegistrationValidationException
+import urokplan.transport.http.auth.requireAuthenticated
 
 fun Route.identityRoutes(
     useCases: IdentityUseCases,
@@ -58,10 +60,11 @@ fun Route.identityRoutes(
             val authenticated = call.requireAuthenticated(authentication) ?: return@patch
             val request = call.receiveOrReject<UpdateBillingTimeZoneRequest>() ?: return@patch
             try {
-                val account = useCases.updateBillingTimeZone(
-                    authenticated.account.id,
-                    request.billingTimeZone,
-                )
+                val account =
+                    useCases.updateBillingTimeZone(
+                        authenticated.account.id,
+                        request.billingTimeZone,
+                    )
                 call.respond(account.toResponse())
             } catch (exception: RegistrationValidationException) {
                 call.respond(HttpStatusCode.BadRequest, IdentityErrorResponse(exception.errorCode))
@@ -70,10 +73,11 @@ fun Route.identityRoutes(
 
         get("/users/by-public-id/{publicId}") {
             call.requireAuthenticated(authentication) ?: return@get
-            val publicId = call.parameters["publicId"] ?: return@get call.respond(
-                HttpStatusCode.BadRequest,
-                IdentityErrorResponse("public_id_required"),
-            )
+            val publicId =
+                call.parameters["publicId"] ?: return@get call.respond(
+                    HttpStatusCode.BadRequest,
+                    IdentityErrorResponse("public_id_required"),
+                )
             val profile = useCases.findPublicProfile(publicId)
             if (profile == null) {
                 call.respond(HttpStatusCode.NotFound, IdentityErrorResponse("account_not_found"))
@@ -85,7 +89,11 @@ fun Route.identityRoutes(
 }
 
 private suspend inline fun <reified T : Any> ApplicationCall.receiveOrReject(): T? =
-    runCatching { receive<T>() }.getOrElse {
+    try {
+        receive<T>()
+    } catch (cancellation: CancellationException) {
+        throw cancellation
+    } catch (_: Exception) {
         respond(HttpStatusCode.BadRequest, IdentityErrorResponse("invalid_request"))
         null
     }

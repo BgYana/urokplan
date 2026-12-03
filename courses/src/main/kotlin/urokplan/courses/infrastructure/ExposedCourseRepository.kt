@@ -34,20 +34,36 @@ class ExposedCourseRepository : CourseRepository {
     }
 
     override fun findCourse(id: UUID): Course? =
-        CoursesTable.selectAll().where { CoursesTable.id eq id }.singleOrNull()?.toCourse()
+        CoursesTable
+            .selectAll()
+            .where { CoursesTable.id eq id }
+            .singleOrNull()
+            ?.toCourse()
 
     override fun findCourseForUpdate(id: UUID): Course? =
-        CoursesTable.selectAll().where { CoursesTable.id eq id }.forUpdate().singleOrNull()?.toCourse()
+        CoursesTable
+            .selectAll()
+            .where { CoursesTable.id eq id }
+            .forUpdate()
+            .singleOrNull()
+            ?.toCourse()
 
-    override fun listAccessibleCourses(accountId: UUID, childIds: Set<UUID>): List<Course> {
+    override fun listAccessibleCourses(
+        accountId: UUID,
+        childIds: Set<UUID>,
+    ): List<Course> {
         val studentIds = childIds + accountId
-        val enrolledCourseIds = EnrollmentsTable.select(EnrollmentsTable.courseId).where {
-            (EnrollmentsTable.studentAccountId inList studentIds) and
-                (EnrollmentsTable.status eq ParticipationStatus.ACTIVE)
-        }
-        return CoursesTable.selectAll().where {
-            (CoursesTable.teacherAccountId eq accountId) or (CoursesTable.id inSubQuery enrolledCourseIds)
-        }.orderBy(CoursesTable.createdAt).map(ResultRow::toCourse)
+        val enrolledCourseIds =
+            EnrollmentsTable.select(EnrollmentsTable.courseId).where {
+                (EnrollmentsTable.studentAccountId inList studentIds) and
+                    (EnrollmentsTable.status eq ParticipationStatus.ACTIVE)
+            }
+        return CoursesTable
+            .selectAll()
+            .where {
+                (CoursesTable.teacherAccountId eq accountId) or (CoursesTable.id inSubQuery enrolledCourseIds)
+            }.orderBy(CoursesTable.createdAt)
+            .map(ResultRow::toCourse)
     }
 
     override fun updateCourse(course: Course): Course {
@@ -60,26 +76,35 @@ class ExposedCourseRepository : CourseRepository {
         return course
     }
 
-    override fun findEnrollment(courseId: UUID, studentId: UUID): Enrollment? =
-        EnrollmentsTable.selectAll().where {
-            (EnrollmentsTable.courseId eq courseId) and
-                (EnrollmentsTable.studentAccountId eq studentId)
-        }.singleOrNull()?.toEnrollment()
+    override fun findEnrollment(
+        courseId: UUID,
+        studentId: UUID,
+    ): Enrollment? =
+        EnrollmentsTable
+            .selectAll()
+            .where {
+                (EnrollmentsTable.courseId eq courseId) and
+                    (EnrollmentsTable.studentAccountId eq studentId)
+            }.singleOrNull()
+            ?.toEnrollment()
 
     override fun listEnrollments(courseId: UUID): List<Enrollment> =
-        EnrollmentsTable.selectAll().where { EnrollmentsTable.courseId eq courseId }
+        EnrollmentsTable
+            .selectAll()
+            .where { EnrollmentsTable.courseId eq courseId }
             .orderBy(EnrollmentsTable.enrolledAt)
             .map(ResultRow::toEnrollment)
 
     override fun saveEnrollment(enrollment: Enrollment): Enrollment {
-        val updated = EnrollmentsTable.update({
-            (EnrollmentsTable.courseId eq enrollment.courseId) and
-                (EnrollmentsTable.studentAccountId eq enrollment.studentAccountId)
-        }) {
-            it[priceMinor] = enrollment.priceMinor
-            it[status] = enrollment.status
-            it[endedAt] = enrollment.endedAt
-        }
+        val updated =
+            EnrollmentsTable.update({
+                (EnrollmentsTable.courseId eq enrollment.courseId) and
+                    (EnrollmentsTable.studentAccountId eq enrollment.studentAccountId)
+            }) {
+                it[priceMinor] = enrollment.priceMinor
+                it[status] = enrollment.status
+                it[endedAt] = enrollment.endedAt
+            }
         if (updated == 0) {
             EnrollmentsTable.insert {
                 it[courseId] = enrollment.courseId
@@ -93,7 +118,11 @@ class ExposedCourseRepository : CourseRepository {
         return enrollment
     }
 
-    override fun deactivateEnrollment(courseId: UUID, studentId: UUID, endedAt: Instant) {
+    override fun deactivateEnrollment(
+        courseId: UUID,
+        studentId: UUID,
+        endedAt: Instant,
+    ) {
         EnrollmentsTable.update({
             (EnrollmentsTable.courseId eq courseId) and
                 (EnrollmentsTable.studentAccountId eq studentId)
@@ -103,7 +132,11 @@ class ExposedCourseRepository : CourseRepository {
         }
     }
 
-    override fun updateEnrollmentPrice(courseId: UUID, studentId: UUID, priceMinor: Long): Enrollment {
+    override fun updateEnrollmentPrice(
+        courseId: UUID,
+        studentId: UUID,
+        priceMinor: Long,
+    ): Enrollment {
         EnrollmentsTable.update({
             (EnrollmentsTable.courseId eq courseId) and
                 (EnrollmentsTable.studentAccountId eq studentId)
@@ -111,7 +144,10 @@ class ExposedCourseRepository : CourseRepository {
         return requireNotNull(findEnrollment(courseId, studentId))
     }
 
-    override fun updateActiveEnrollmentPrices(courseId: UUID, priceMinor: Long) {
+    override fun updateActiveEnrollmentPrices(
+        courseId: UUID,
+        priceMinor: Long,
+    ) {
         EnrollmentsTable.update({
             (EnrollmentsTable.courseId eq courseId) and
                 (EnrollmentsTable.status eq ParticipationStatus.ACTIVE)
@@ -131,19 +167,32 @@ class ExposedCourseRepository : CourseRepository {
     }
 
     override fun findGroup(id: UUID): StudyGroup? =
-        GroupsTable.selectAll().where { GroupsTable.id eq id }.singleOrNull()?.toGroup()
+        GroupsTable
+            .selectAll()
+            .where { GroupsTable.id eq id }
+            .singleOrNull()
+            ?.toGroup()
 
-    override fun listAccessibleGroups(accountId: UUID, childIds: Set<UUID>): List<StudyGroup> {
-        val ownedCourseIds = CoursesTable.select(CoursesTable.id)
-            .where { CoursesTable.teacherAccountId eq accountId }
+    override fun listAccessibleGroups(
+        accountId: UUID,
+        childIds: Set<UUID>,
+    ): List<StudyGroup> {
+        val ownedCourseIds =
+            CoursesTable
+                .select(CoursesTable.id)
+                .where { CoursesTable.teacherAccountId eq accountId }
         val studentIds = childIds + accountId
-        val memberGroupIds = GroupMembershipsTable.select(GroupMembershipsTable.groupId).where {
-            (GroupMembershipsTable.studentAccountId inList studentIds) and
-                (GroupMembershipsTable.status eq ParticipationStatus.ACTIVE)
-        }
-        return GroupsTable.selectAll().where {
-            (GroupsTable.courseId inSubQuery ownedCourseIds) or (GroupsTable.id inSubQuery memberGroupIds)
-        }.orderBy(GroupsTable.createdAt).map(ResultRow::toGroup)
+        val memberGroupIds =
+            GroupMembershipsTable.select(GroupMembershipsTable.groupId).where {
+                (GroupMembershipsTable.studentAccountId inList studentIds) and
+                    (GroupMembershipsTable.status eq ParticipationStatus.ACTIVE)
+            }
+        return GroupsTable
+            .selectAll()
+            .where {
+                (GroupsTable.courseId inSubQuery ownedCourseIds) or (GroupsTable.id inSubQuery memberGroupIds)
+            }.orderBy(GroupsTable.createdAt)
+            .map(ResultRow::toGroup)
     }
 
     override fun updateGroup(group: StudyGroup): StudyGroup {
@@ -155,18 +204,27 @@ class ExposedCourseRepository : CourseRepository {
         return group
     }
 
-    override fun findActiveMembership(courseId: UUID, studentId: UUID): GroupMembership? =
-        GroupMembershipsTable.selectAll().where {
-            (GroupMembershipsTable.courseId eq courseId) and
-                (GroupMembershipsTable.studentAccountId eq studentId) and
-                (GroupMembershipsTable.status eq ParticipationStatus.ACTIVE)
-        }.singleOrNull()?.toMembership()
+    override fun findActiveMembership(
+        courseId: UUID,
+        studentId: UUID,
+    ): GroupMembership? =
+        GroupMembershipsTable
+            .selectAll()
+            .where {
+                (GroupMembershipsTable.courseId eq courseId) and
+                    (GroupMembershipsTable.studentAccountId eq studentId) and
+                    (GroupMembershipsTable.status eq ParticipationStatus.ACTIVE)
+            }.singleOrNull()
+            ?.toMembership()
 
     override fun listActiveMemberships(groupId: UUID): List<GroupMembership> =
-        GroupMembershipsTable.selectAll().where {
-            (GroupMembershipsTable.groupId eq groupId) and
-                (GroupMembershipsTable.status eq ParticipationStatus.ACTIVE)
-        }.orderBy(GroupMembershipsTable.joinedAt).map(ResultRow::toMembership)
+        GroupMembershipsTable
+            .selectAll()
+            .where {
+                (GroupMembershipsTable.groupId eq groupId) and
+                    (GroupMembershipsTable.status eq ParticipationStatus.ACTIVE)
+            }.orderBy(GroupMembershipsTable.joinedAt)
+            .map(ResultRow::toMembership)
 
     override fun createMembership(membership: GroupMembership): GroupMembership {
         try {
@@ -185,14 +243,21 @@ class ExposedCourseRepository : CourseRepository {
         return membership
     }
 
-    override fun deactivateMembership(id: UUID, leftAt: Instant) {
+    override fun deactivateMembership(
+        id: UUID,
+        leftAt: Instant,
+    ) {
         GroupMembershipsTable.update({ GroupMembershipsTable.id eq id }) {
             it[status] = ParticipationStatus.INACTIVE
             it[GroupMembershipsTable.leftAt] = leftAt
         }
     }
 
-    override fun deactivateMemberships(courseId: UUID, studentId: UUID, leftAt: Instant) {
+    override fun deactivateMemberships(
+        courseId: UUID,
+        studentId: UUID,
+        leftAt: Instant,
+    ) {
         GroupMembershipsTable.update({
             (GroupMembershipsTable.courseId eq courseId) and
                 (GroupMembershipsTable.studentAccountId eq studentId) and
@@ -204,41 +269,45 @@ class ExposedCourseRepository : CourseRepository {
     }
 }
 
-private fun ResultRow.toCourse() = Course(
-    id = this[CoursesTable.id],
-    teacherAccountId = this[CoursesTable.teacherAccountId],
-    title = this[CoursesTable.title],
-    subject = this[CoursesTable.subject],
-    format = this[CoursesTable.format],
-    callLink = this[CoursesTable.callLink],
-    createdAt = this[CoursesTable.createdAt],
-    updatedAt = this[CoursesTable.updatedAt],
-)
+private fun ResultRow.toCourse() =
+    Course(
+        id = this[CoursesTable.id],
+        teacherAccountId = this[CoursesTable.teacherAccountId],
+        title = this[CoursesTable.title],
+        subject = this[CoursesTable.subject],
+        format = this[CoursesTable.format],
+        callLink = this[CoursesTable.callLink],
+        createdAt = this[CoursesTable.createdAt],
+        updatedAt = this[CoursesTable.updatedAt],
+    )
 
-private fun ResultRow.toEnrollment() = Enrollment(
-    courseId = this[EnrollmentsTable.courseId],
-    studentAccountId = this[EnrollmentsTable.studentAccountId],
-    priceMinor = this[EnrollmentsTable.priceMinor],
-    status = this[EnrollmentsTable.status],
-    enrolledAt = this[EnrollmentsTable.enrolledAt],
-    endedAt = this[EnrollmentsTable.endedAt],
-)
+private fun ResultRow.toEnrollment() =
+    Enrollment(
+        courseId = this[EnrollmentsTable.courseId],
+        studentAccountId = this[EnrollmentsTable.studentAccountId],
+        priceMinor = this[EnrollmentsTable.priceMinor],
+        status = this[EnrollmentsTable.status],
+        enrolledAt = this[EnrollmentsTable.enrolledAt],
+        endedAt = this[EnrollmentsTable.endedAt],
+    )
 
-private fun ResultRow.toGroup() = StudyGroup(
-    id = this[GroupsTable.id],
-    courseId = this[GroupsTable.courseId],
-    name = this[GroupsTable.name],
-    callLink = this[GroupsTable.callLink],
-    createdAt = this[GroupsTable.createdAt],
-    updatedAt = this[GroupsTable.updatedAt],
-)
+private fun ResultRow.toGroup() =
+    StudyGroup(
+        id = this[GroupsTable.id],
+        courseId = this[GroupsTable.courseId],
+        name = this[GroupsTable.name],
+        callLink = this[GroupsTable.callLink],
+        createdAt = this[GroupsTable.createdAt],
+        updatedAt = this[GroupsTable.updatedAt],
+    )
 
-private fun ResultRow.toMembership() = GroupMembership(
-    id = this[GroupMembershipsTable.id],
-    groupId = this[GroupMembershipsTable.groupId],
-    courseId = this[GroupMembershipsTable.courseId],
-    studentAccountId = this[GroupMembershipsTable.studentAccountId],
-    status = this[GroupMembershipsTable.status],
-    joinedAt = this[GroupMembershipsTable.joinedAt],
-    leftAt = this[GroupMembershipsTable.leftAt],
-)
+private fun ResultRow.toMembership() =
+    GroupMembership(
+        id = this[GroupMembershipsTable.id],
+        groupId = this[GroupMembershipsTable.groupId],
+        courseId = this[GroupMembershipsTable.courseId],
+        studentAccountId = this[GroupMembershipsTable.studentAccountId],
+        status = this[GroupMembershipsTable.status],
+        joinedAt = this[GroupMembershipsTable.joinedAt],
+        leftAt = this[GroupMembershipsTable.leftAt],
+    )

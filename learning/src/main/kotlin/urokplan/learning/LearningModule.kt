@@ -21,16 +21,17 @@ class LearningModule private constructor(
             courses: CoursesApi,
             scheduling: SchedulingApi,
             clock: Clock,
-        ): LearningModule = LearningModule(
-            LearningService(
-                transactions,
-                ExposedLearningRepository(),
-                identity,
-                relationships,
-                courses,
-                scheduling,
-                clock,
-            ),
-        )
+        ): LearningModule =
+            LearningModule(
+                LearningService(
+                    transactions,
+                    ExposedLearningRepository(),
+                    identity,
+                    relationships,
+                    courses,
+                    scheduling,
+                    clock,
+                ),
+            )
     }
 }

@@ -14,7 +14,7 @@ import urokplan.billing.application.BillingException
 import urokplan.billing.application.BillingUseCases
 import urokplan.billing.application.PaymentPreviewCommand
 import urokplan.identity.application.IdentityAuthentication
-import urokplan.identity.http.requireAuthenticated
+import urokplan.transport.http.auth.requireAuthenticated
 import java.util.UUID
 
 fun Route.billingRoutes(
@@ -52,10 +52,11 @@ fun Route.billingRoutes(
         val studentPublicId = call.parameters["studentPublicId"] ?: return@post call.invalidRequest()
         val request = call.receiveOrReject<PaymentPreviewRequest>() ?: return@post
         call.executeBilling {
-            useCases.preview(
-                session.account.id,
-                PaymentPreviewCommand(courseId, studentPublicId, request.units),
-            ).toResponse()
+            useCases
+                .preview(
+                    session.account.id,
+                    PaymentPreviewCommand(courseId, studentPublicId, request.units),
+                ).toResponse()
         }
     }
 }
@@ -89,12 +90,13 @@ internal suspend fun ApplicationCall.executeBilling(
     try {
         respond(successStatus, block())
     } catch (exception: BillingException) {
-        val status = when (exception.kind) {
-            BillingErrorKind.BAD_REQUEST -> HttpStatusCode.BadRequest
-            BillingErrorKind.FORBIDDEN -> HttpStatusCode.Forbidden
-            BillingErrorKind.NOT_FOUND -> HttpStatusCode.NotFound
-            BillingErrorKind.CONFLICT -> HttpStatusCode.Conflict
-        }
+        val status =
+            when (exception.kind) {
+                BillingErrorKind.BAD_REQUEST -> HttpStatusCode.BadRequest
+                BillingErrorKind.FORBIDDEN -> HttpStatusCode.Forbidden
+                BillingErrorKind.NOT_FOUND -> HttpStatusCode.NotFound
+                BillingErrorKind.CONFLICT -> HttpStatusCode.Conflict
+            }
         respond(status, BillingErrorResponse(exception.errorCode))
     }
 }

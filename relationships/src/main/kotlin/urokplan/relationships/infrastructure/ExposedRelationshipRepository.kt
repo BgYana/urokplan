@@ -22,15 +22,23 @@ class ExposedRelationshipRepository : RelationshipRepository {
         type: ConnectionType,
         ownerId: UUID,
         studentId: UUID,
-    ): ConnectionRequest? = ConnectionRequestsTable.selectAll().where {
-        (ConnectionRequestsTable.type eq type) and
-            (ConnectionRequestsTable.ownerAccountId eq ownerId) and
-            (ConnectionRequestsTable.studentAccountId eq studentId) and
-            (ConnectionRequestsTable.status eq ConnectionRequestStatus.PENDING)
-    }.singleOrNull()?.toRequest()
+    ): ConnectionRequest? =
+        ConnectionRequestsTable
+            .selectAll()
+            .where {
+                (ConnectionRequestsTable.type eq type) and
+                    (ConnectionRequestsTable.ownerAccountId eq ownerId) and
+                    (ConnectionRequestsTable.studentAccountId eq studentId) and
+                    (ConnectionRequestsTable.status eq ConnectionRequestStatus.PENDING)
+            }.singleOrNull()
+            ?.toRequest()
 
-    override fun findRequestForUpdate(id: UUID, type: ConnectionType): ConnectionRequest? =
-        ConnectionRequestsTable.selectAll()
+    override fun findRequestForUpdate(
+        id: UUID,
+        type: ConnectionType,
+    ): ConnectionRequest? =
+        ConnectionRequestsTable
+            .selectAll()
             .where { (ConnectionRequestsTable.id eq id) and (ConnectionRequestsTable.type eq type) }
             .forUpdate()
             .singleOrNull()
@@ -54,12 +62,20 @@ class ExposedRelationshipRepository : RelationshipRepository {
         return request
     }
 
-    override fun listRequests(accountId: UUID, type: ConnectionType): List<ConnectionRequest> =
-        ConnectionRequestsTable.selectAll().where {
-            (ConnectionRequestsTable.type eq type) and
-                ((ConnectionRequestsTable.ownerAccountId eq accountId) or
-                    (ConnectionRequestsTable.studentAccountId eq accountId))
-        }.orderBy(ConnectionRequestsTable.createdAt).map(ResultRow::toRequest)
+    override fun listRequests(
+        accountId: UUID,
+        type: ConnectionType,
+    ): List<ConnectionRequest> =
+        ConnectionRequestsTable
+            .selectAll()
+            .where {
+                (ConnectionRequestsTable.type eq type) and
+                    (
+                        (ConnectionRequestsTable.ownerAccountId eq accountId) or
+                            (ConnectionRequestsTable.studentAccountId eq accountId)
+                    )
+            }.orderBy(ConnectionRequestsTable.createdAt)
+            .map(ResultRow::toRequest)
 
     override fun decideRequest(
         id: UUID,
@@ -74,16 +90,27 @@ class ExposedRelationshipRepository : RelationshipRepository {
         }
     }
 
-    override fun findConnection(type: ConnectionType, ownerId: UUID, studentId: UUID): Connection? =
-        ConnectionsTable.selectAll().where {
-            (ConnectionsTable.type eq type) and
-                (ConnectionsTable.ownerAccountId eq ownerId) and
-                (ConnectionsTable.studentAccountId eq studentId) and
-                (ConnectionsTable.status eq ConnectionStatus.ACTIVE)
-        }.singleOrNull()?.toConnection()
+    override fun findConnection(
+        type: ConnectionType,
+        ownerId: UUID,
+        studentId: UUID,
+    ): Connection? =
+        ConnectionsTable
+            .selectAll()
+            .where {
+                (ConnectionsTable.type eq type) and
+                    (ConnectionsTable.ownerAccountId eq ownerId) and
+                    (ConnectionsTable.studentAccountId eq studentId) and
+                    (ConnectionsTable.status eq ConnectionStatus.ACTIVE)
+            }.singleOrNull()
+            ?.toConnection()
 
-    override fun findConnectionForUpdate(id: UUID, type: ConnectionType): Connection? =
-        ConnectionsTable.selectAll()
+    override fun findConnectionForUpdate(
+        id: UUID,
+        type: ConnectionType,
+    ): Connection? =
+        ConnectionsTable
+            .selectAll()
             .where { (ConnectionsTable.id eq id) and (ConnectionsTable.type eq type) }
             .forUpdate()
             .singleOrNull()
@@ -101,15 +128,27 @@ class ExposedRelationshipRepository : RelationshipRepository {
         return connection
     }
 
-    override fun listConnections(accountId: UUID, type: ConnectionType): List<Connection> =
-        ConnectionsTable.selectAll().where {
-            (ConnectionsTable.type eq type) and
-                (ConnectionsTable.status eq ConnectionStatus.ACTIVE) and
-                ((ConnectionsTable.ownerAccountId eq accountId) or
-                    (ConnectionsTable.studentAccountId eq accountId))
-        }.orderBy(ConnectionsTable.createdAt).map(ResultRow::toConnection)
+    override fun listConnections(
+        accountId: UUID,
+        type: ConnectionType,
+    ): List<Connection> =
+        ConnectionsTable
+            .selectAll()
+            .where {
+                (ConnectionsTable.type eq type) and
+                    (ConnectionsTable.status eq ConnectionStatus.ACTIVE) and
+                    (
+                        (ConnectionsTable.ownerAccountId eq accountId) or
+                            (ConnectionsTable.studentAccountId eq accountId)
+                    )
+            }.orderBy(ConnectionsTable.createdAt)
+            .map(ResultRow::toConnection)
 
-    override fun terminateConnection(id: UUID, actorId: UUID, terminatedAt: Instant) {
+    override fun terminateConnection(
+        id: UUID,
+        actorId: UUID,
+        terminatedAt: Instant,
+    ) {
         ConnectionsTable.update({ ConnectionsTable.id eq id }) {
             it[status] = ConnectionStatus.TERMINATED
             it[terminatedBy] = actorId
@@ -118,25 +157,27 @@ class ExposedRelationshipRepository : RelationshipRepository {
     }
 }
 
-private fun ResultRow.toRequest() = ConnectionRequest(
-    id = this[ConnectionRequestsTable.id],
-    type = this[ConnectionRequestsTable.type],
-    ownerAccountId = this[ConnectionRequestsTable.ownerAccountId],
-    studentAccountId = this[ConnectionRequestsTable.studentAccountId],
-    requesterAccountId = this[ConnectionRequestsTable.requesterAccountId],
-    status = this[ConnectionRequestsTable.status],
-    createdAt = this[ConnectionRequestsTable.createdAt],
-    decidedAt = this[ConnectionRequestsTable.decidedAt],
-    decidedBy = this[ConnectionRequestsTable.decidedBy],
-)
+private fun ResultRow.toRequest() =
+    ConnectionRequest(
+        id = this[ConnectionRequestsTable.id],
+        type = this[ConnectionRequestsTable.type],
+        ownerAccountId = this[ConnectionRequestsTable.ownerAccountId],
+        studentAccountId = this[ConnectionRequestsTable.studentAccountId],
+        requesterAccountId = this[ConnectionRequestsTable.requesterAccountId],
+        status = this[ConnectionRequestsTable.status],
+        createdAt = this[ConnectionRequestsTable.createdAt],
+        decidedAt = this[ConnectionRequestsTable.decidedAt],
+        decidedBy = this[ConnectionRequestsTable.decidedBy],
+    )
 
-private fun ResultRow.toConnection() = Connection(
-    id = this[ConnectionsTable.id],
-    type = this[ConnectionsTable.type],
-    ownerAccountId = this[ConnectionsTable.ownerAccountId],
-    studentAccountId = this[ConnectionsTable.studentAccountId],
-    status = this[ConnectionsTable.status],
-    createdAt = this[ConnectionsTable.createdAt],
-    terminatedAt = this[ConnectionsTable.terminatedAt],
-    terminatedBy = this[ConnectionsTable.terminatedBy],
-)
+private fun ResultRow.toConnection() =
+    Connection(
+        id = this[ConnectionsTable.id],
+        type = this[ConnectionsTable.type],
+        ownerAccountId = this[ConnectionsTable.ownerAccountId],
+        studentAccountId = this[ConnectionsTable.studentAccountId],
+        status = this[ConnectionsTable.status],
+        createdAt = this[ConnectionsTable.createdAt],
+        terminatedAt = this[ConnectionsTable.terminatedAt],
+        terminatedBy = this[ConnectionsTable.terminatedBy],
+    )

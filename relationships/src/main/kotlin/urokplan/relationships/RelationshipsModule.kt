@@ -18,12 +18,13 @@ class RelationshipsModule private constructor(
             identity: IdentityApi,
             clock: Clock,
         ): RelationshipsModule {
-            val service = RelationshipService(
-                transactions = transactions,
-                repository = ExposedRelationshipRepository(),
-                identity = identity,
-                clock = clock,
-            )
+            val service =
+                RelationshipService(
+                    transactions = transactions,
+                    repository = ExposedRelationshipRepository(),
+                    identity = identity,
+                    clock = clock,
+                )
             return RelationshipsModule(useCases = service, api = service)
         }
     }

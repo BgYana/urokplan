@@ -9,7 +9,10 @@ internal class BillingAttendanceUpdater(
     private val transactions: TransactionRunner,
     private val processor: BillingProcessor,
 ) : AttendanceBillingUpdater {
-    override fun attendanceChanged(lesson: LessonReference, participant: ParticipantReference) {
+    override fun attendanceChanged(
+        lesson: LessonReference,
+        participant: ParticipantReference,
+    ) {
         transactions.inTransaction {
             processor.reconcileAndCover(
                 lesson.courseId,

@@ -14,4 +14,8 @@ databaseChangeLog:
   - include:
       file: db/changelog/scheduling/001-scheduling.sql
   - include:
+      file: db/changelog/scheduling/002-events.sql
+  - include:
       file: db/changelog/billing/001-billing.sql
+  - include:
+      file: db/changelog/billing/002-events.sql

@@ -37,8 +37,10 @@ internal class BillingProcessor(
         actorId: UUID?,
     ): Balance {
         if (lesson.endsAt > clock.instant()) return balance
-        val payable = lesson.status == LessonStatus.SCHEDULED &&
-            participant.attendance != AttendanceStatus.EXCUSED_ABSENCE
+        if (!repository.acceptAttendanceVersion(lesson.id, participant.studentId, participant.attendanceVersion)) return balance
+        val payable =
+            lesson.status == LessonStatus.SCHEDULED &&
+                participant.attendance != AttendanceStatus.EXCUSED_ABSENCE
         val existing = repository.findCharge(lesson.id, participant.studentId)
         if (existing == null) {
             repository.createCharge(
@@ -68,8 +70,15 @@ internal class BillingProcessor(
             repository.updateCharge(existing.copy(status = ChargeStatus.WAIVED, waivedAt = now))
             repository.addLedgerEntry(
                 LedgerEntry(
-                    UUID.randomUUID(), existing.courseId, existing.studentAccountId,
-                    LedgerEntryType.REFUND, 1, null, existing.lessonId, now, actorId,
+                    UUID.randomUUID(),
+                    existing.courseId,
+                    existing.studentAccountId,
+                    LedgerEntryType.REFUND,
+                    1,
+                    null,
+                    existing.lessonId,
+                    now,
+                    actorId,
                     "charge_waived",
                 ),
             )
@@ -83,18 +92,29 @@ internal class BillingProcessor(
         return balance
     }
 
-    private fun coverOpenCharges(balance: Balance, actorId: UUID?): Balance {
+    private fun coverOpenCharges(
+        balance: Balance,
+        actorId: UUID?,
+    ): Balance {
         var available = balance.availableUnits
         if (available == 0) return balance
         val now = clock.instant()
-        repository.listOpenChargesForUpdate(balance.courseId, balance.studentAccountId)
+        repository
+            .listOpenChargesForUpdate(balance.courseId, balance.studentAccountId)
             .take(available)
             .forEach { charge ->
                 repository.updateCharge(charge.copy(status = ChargeStatus.COVERED, coveredAt = now))
                 repository.addLedgerEntry(
                     LedgerEntry(
-                        UUID.randomUUID(), charge.courseId, charge.studentAccountId,
-                        LedgerEntryType.CONSUMPTION, -1, null, charge.lessonId, now, actorId,
+                        UUID.randomUUID(),
+                        charge.courseId,
+                        charge.studentAccountId,
+                        LedgerEntryType.CONSUMPTION,
+                        -1,
+                        null,
+                        charge.lessonId,
+                        now,
+                        actorId,
                         "lesson_charge_covered",
                     ),
                 )

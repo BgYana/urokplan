@@ -1,13 +1,13 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    id("urokplan.jvm-conventions")
     alias(libs.plugins.kotlin.serialization)
-}
-
-kotlin {
-    jvmToolchain(21)
+    alias(libs.plugins.ktor)
 }
 
 dependencies {
+    implementation(project(":platform:transport"))
+    implementation(libs.ktor.server.swagger)
     implementation(project(":platform:database"))
     implementation(libs.argon2)
     implementation(libs.ktor.server.core)
@@ -23,6 +23,9 @@ dependencies {
     testRuntimeOnly(libs.postgresql)
     testRuntimeOnly(libs.logback)
 }
+
+application { mainClass.set("urokplan.identity.IdentityApplicationKt") }
+ktor { fatJar { archiveFileName.set("service.jar") } }
 
 tasks.test {
     useJUnitPlatform()

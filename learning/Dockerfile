@@ -1,12 +1,17 @@
 # syntax=docker/dockerfile:1.7
 
-FROM gradle:9.1.0-jdk21-jammy AS builder
+FROM eclipse-temurin:21-jdk-jammy AS builder
 USER root
 WORKDIR /workspace
 COPY . .
+COPY --chmod=0755 gradlew ./gradlew
 RUN --mount=type=cache,id=urokplan-modules-gradle,target=/root/.gradle,sharing=locked \
-    --mount=type=cache,id=urokplan-modules-project-gradle,target=/workspace/.gradle,sharing=locked \
-    gradle :learning:assemble --no-daemon --build-cache
+    --mount=type=cache,id=urokplan-learning-project,target=/workspace/.gradle,sharing=locked \
+    ./gradlew :learning:buildFatJar --no-daemon --build-cache
 
-FROM scratch AS artifact
-COPY --from=builder /workspace/learning/build/libs/ /artifacts/
+FROM eclipse-temurin:21-jre-jammy AS runtime
+WORKDIR /app
+COPY --from=builder /workspace/learning/build/libs/service.jar /app/service.jar
+USER 10001:10001
+EXPOSE 8080
+ENTRYPOINT ["java", "-jar", "/app/service.jar"]

@@ -11,24 +11,26 @@ class DatabaseFactoryTest {
         PostgreSQLContainer("postgres:17-alpine").use { postgres ->
             postgres.start()
 
-            DatabaseFactory.start(
-                DatabaseConfig(
-                    jdbcUrl = postgres.jdbcUrl,
-                    username = postgres.username,
-                    password = postgres.password,
-                    maximumPoolSize = 2,
-                ),
-                changelog = "db/changelog/database-test-master.yaml",
-            ).use { database ->
-                assertTrue(database.isReady())
-                val appliedChanges = database.transaction {
-                    exec("SELECT COUNT(*) FROM databasechangelog") { result ->
-                        result.next()
-                        result.getInt(1)
-                    }
+            DatabaseFactory
+                .start(
+                    DatabaseConfig(
+                        jdbcUrl = postgres.jdbcUrl,
+                        username = postgres.username,
+                        password = postgres.password,
+                        maximumPoolSize = 2,
+                    ),
+                    changelog = "db/changelog/database-test-master.yaml",
+                ).use { database ->
+                    assertTrue(database.isReady())
+                    val appliedChanges =
+                        database.transaction {
+                            exec("SELECT COUNT(*) FROM databasechangelog") { result ->
+                                result.next()
+                                result.getInt(1)
+                            }
+                        }
+                    assertEquals(1, appliedChanges)
                 }
-                assertEquals(1, appliedChanges)
-            }
         }
     }
 }

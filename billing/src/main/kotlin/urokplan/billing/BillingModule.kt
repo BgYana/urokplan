@@ -47,20 +47,22 @@ class BillingModule private constructor(
             val processor = BillingProcessor(repository, clock)
             val paymentProvider = configuredPaymentProvider ?: MockPaymentProvider()
             val mockControl = configuredMockControl ?: paymentProvider as? MockPaymentProviderControl
-            val service = BillingService(
-                transactions,
-                repository,
-                processor,
-                identity,
-                relationships,
-                courses,
-                scheduling,
-                paymentProvider,
-                clock,
-            )
-            val mockPayments = mockControl?.let {
-                MockPaymentService(transactions, repository, it, service, paymentProvider.name)
-            }
+            val service =
+                BillingService(
+                    transactions,
+                    repository,
+                    processor,
+                    identity,
+                    relationships,
+                    courses,
+                    scheduling,
+                    paymentProvider,
+                    clock,
+                )
+            val mockPayments =
+                mockControl?.let {
+                    MockPaymentService(transactions, repository, it, service, paymentProvider.name)
+                }
             return BillingModule(service, service, mockPayments)
         }
     }

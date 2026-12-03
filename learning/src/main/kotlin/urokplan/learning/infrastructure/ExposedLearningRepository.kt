@@ -43,14 +43,19 @@ class ExposedLearningRepository : LearningRepository {
     }
 
     override fun findAssignment(id: UUID): Assignment? =
-        AssignmentsTable.selectAll().where { AssignmentsTable.id eq id }.singleOrNull()?.toAssignment()
+        AssignmentsTable
+            .selectAll()
+            .where { AssignmentsTable.id eq id }
+            .singleOrNull()
+            ?.toAssignment()
 
     override fun listAssignments(lessonId: UUID?): List<Assignment> {
-        val query = if (lessonId == null) {
-            AssignmentsTable.selectAll()
-        } else {
-            AssignmentsTable.selectAll().where { AssignmentsTable.lessonId eq lessonId }
-        }
+        val query =
+            if (lessonId == null) {
+                AssignmentsTable.selectAll()
+            } else {
+                AssignmentsTable.selectAll().where { AssignmentsTable.lessonId eq lessonId }
+            }
         return query.orderBy(AssignmentsTable.createdAt).map { it.toAssignment() }
     }
 
@@ -76,31 +81,46 @@ class ExposedLearningRepository : LearningRepository {
     }
 
     override fun findSubmission(id: UUID): SubmissionAttempt? =
-        SubmissionAttemptsTable.selectAll().where { SubmissionAttemptsTable.id eq id }
-            .singleOrNull()?.toSubmission()
+        SubmissionAttemptsTable
+            .selectAll()
+            .where { SubmissionAttemptsTable.id eq id }
+            .singleOrNull()
+            ?.toSubmission()
 
-    override fun listSubmissions(assignmentId: UUID, studentIds: Set<UUID>?): List<SubmissionAttempt> {
+    override fun listSubmissions(
+        assignmentId: UUID,
+        studentIds: Set<UUID>?,
+    ): List<SubmissionAttempt> {
         if (studentIds != null && studentIds.isEmpty()) return emptyList()
-        val query = SubmissionAttemptsTable.selectAll().where {
-            if (studentIds == null) {
-                SubmissionAttemptsTable.assignmentId eq assignmentId
-            } else {
-                (SubmissionAttemptsTable.assignmentId eq assignmentId) and
-                    (SubmissionAttemptsTable.studentAccountId inList studentIds)
+        val query =
+            SubmissionAttemptsTable.selectAll().where {
+                if (studentIds == null) {
+                    SubmissionAttemptsTable.assignmentId eq assignmentId
+                } else {
+                    (SubmissionAttemptsTable.assignmentId eq assignmentId) and
+                        (SubmissionAttemptsTable.studentAccountId inList studentIds)
+                }
             }
-        }
-        return query.orderBy(
-            SubmissionAttemptsTable.studentAccountId to SortOrder.ASC,
-            SubmissionAttemptsTable.attemptNumber to SortOrder.ASC,
-        ).map { it.toSubmission() }
+        return query
+            .orderBy(
+                SubmissionAttemptsTable.studentAccountId to SortOrder.ASC,
+                SubmissionAttemptsTable.attemptNumber to SortOrder.ASC,
+            ).map { it.toSubmission() }
     }
 
-    override fun findLatestSubmission(assignmentId: UUID, studentId: UUID): SubmissionAttempt? =
-        SubmissionAttemptsTable.selectAll().where {
-            (SubmissionAttemptsTable.assignmentId eq assignmentId) and
-                (SubmissionAttemptsTable.studentAccountId eq studentId)
-        }.orderBy(SubmissionAttemptsTable.attemptNumber to SortOrder.DESC)
-            .limit(1).singleOrNull()?.toSubmission()
+    override fun findLatestSubmission(
+        assignmentId: UUID,
+        studentId: UUID,
+    ): SubmissionAttempt? =
+        SubmissionAttemptsTable
+            .selectAll()
+            .where {
+                (SubmissionAttemptsTable.assignmentId eq assignmentId) and
+                    (SubmissionAttemptsTable.studentAccountId eq studentId)
+            }.orderBy(SubmissionAttemptsTable.attemptNumber to SortOrder.DESC)
+            .limit(1)
+            .singleOrNull()
+            ?.toSubmission()
 
     override fun createAssessment(assessment: Assessment): Assessment {
         AssessmentsTable.insert {
@@ -117,17 +137,24 @@ class ExposedLearningRepository : LearningRepository {
         return assessment
     }
 
-    override fun listAssessments(studentId: UUID, courseId: UUID, lessonId: UUID?): List<Assessment> {
-        val query = AssessmentsTable.selectAll().where {
-            var condition = (AssessmentsTable.studentAccountId eq studentId) and
-                (AssessmentsTable.courseId eq courseId)
-            if (lessonId != null) condition = condition and (AssessmentsTable.lessonId eq lessonId)
-            condition
-        }
-        return query.orderBy(
-            AssessmentsTable.createdAt to SortOrder.ASC,
-            AssessmentsTable.version to SortOrder.ASC,
-        ).map { it.toAssessment() }
+    override fun listAssessments(
+        studentId: UUID,
+        courseId: UUID,
+        lessonId: UUID?,
+    ): List<Assessment> {
+        val query =
+            AssessmentsTable.selectAll().where {
+                var condition =
+                    (AssessmentsTable.studentAccountId eq studentId) and
+                        (AssessmentsTable.courseId eq courseId)
+                if (lessonId != null) condition = condition and (AssessmentsTable.lessonId eq lessonId)
+                condition
+            }
+        return query
+            .orderBy(
+                AssessmentsTable.createdAt to SortOrder.ASC,
+                AssessmentsTable.version to SortOrder.ASC,
+            ).map { it.toAssessment() }
     }
 
     override fun upsertFeedback(feedback: LessonFeedback): LessonFeedback {
@@ -152,15 +179,19 @@ class ExposedLearningRepository : LearningRepository {
         return feedback
     }
 
-    override fun listFeedback(lessonId: UUID, studentIds: Set<UUID>?): List<LessonFeedback> {
+    override fun listFeedback(
+        lessonId: UUID,
+        studentIds: Set<UUID>?,
+    ): List<LessonFeedback> {
         if (studentIds != null && studentIds.isEmpty()) return emptyList()
-        val query = FeedbackTable.selectAll().where {
-            if (studentIds == null) {
-                FeedbackTable.lessonId eq lessonId
-            } else {
-                (FeedbackTable.lessonId eq lessonId) and (FeedbackTable.studentAccountId inList studentIds)
+        val query =
+            FeedbackTable.selectAll().where {
+                if (studentIds == null) {
+                    FeedbackTable.lessonId eq lessonId
+                } else {
+                    (FeedbackTable.lessonId eq lessonId) and (FeedbackTable.studentAccountId inList studentIds)
+                }
             }
-        }
         return query.orderBy(FeedbackTable.studentAccountId).map { it.toFeedback() }
     }
 
@@ -196,12 +227,19 @@ class ExposedLearningRepository : LearningRepository {
 
     private fun ResultRow.toAssignment(): Assignment {
         val assignmentId = this[AssignmentsTable.id]
-        val links = AssignmentLinksTable.selectAll().where {
-            AssignmentLinksTable.assignmentId eq assignmentId
-        }.orderBy(AssignmentLinksTable.position).map { it[AssignmentLinksTable.url] }
-        val targets = AssignmentTargetsTable.selectAll().where {
-            AssignmentTargetsTable.assignmentId eq assignmentId
-        }.mapTo(linkedSetOf()) { it[AssignmentTargetsTable.studentAccountId] }
+        val links =
+            AssignmentLinksTable
+                .selectAll()
+                .where {
+                    AssignmentLinksTable.assignmentId eq assignmentId
+                }.orderBy(AssignmentLinksTable.position)
+                .map { it[AssignmentLinksTable.url] }
+        val targets =
+            AssignmentTargetsTable
+                .selectAll()
+                .where {
+                    AssignmentTargetsTable.assignmentId eq assignmentId
+                }.mapTo(linkedSetOf()) { it[AssignmentTargetsTable.studentAccountId] }
         return Assignment(
             assignmentId,
             this[AssignmentsTable.lessonId],
@@ -216,9 +254,13 @@ class ExposedLearningRepository : LearningRepository {
 
     private fun ResultRow.toSubmission(): SubmissionAttempt {
         val submissionId = this[SubmissionAttemptsTable.id]
-        val links = SubmissionLinksTable.selectAll().where {
-            SubmissionLinksTable.submissionId eq submissionId
-        }.orderBy(SubmissionLinksTable.position).map { it[SubmissionLinksTable.url] }
+        val links =
+            SubmissionLinksTable
+                .selectAll()
+                .where {
+                    SubmissionLinksTable.submissionId eq submissionId
+                }.orderBy(SubmissionLinksTable.position)
+                .map { it[SubmissionLinksTable.url] }
         return SubmissionAttempt(
             submissionId,
             this[SubmissionAttemptsTable.assignmentId],
@@ -237,16 +279,27 @@ class ExposedLearningRepository : LearningRepository {
         )
     }
 
-    private fun ResultRow.toAssessment() = Assessment(
-        this[AssessmentsTable.id], this[AssessmentsTable.lessonId], this[AssessmentsTable.courseId],
-        this[AssessmentsTable.studentAccountId], this[AssessmentsTable.teacherAccountId],
-        this[AssessmentsTable.version], this[AssessmentsTable.score], this[AssessmentsTable.comment],
-        this[AssessmentsTable.createdAt],
-    )
+    private fun ResultRow.toAssessment() =
+        Assessment(
+            this[AssessmentsTable.id],
+            this[AssessmentsTable.lessonId],
+            this[AssessmentsTable.courseId],
+            this[AssessmentsTable.studentAccountId],
+            this[AssessmentsTable.teacherAccountId],
+            this[AssessmentsTable.version],
+            this[AssessmentsTable.score],
+            this[AssessmentsTable.comment],
+            this[AssessmentsTable.createdAt],
+        )
 
-    private fun ResultRow.toFeedback() = LessonFeedback(
-        this[FeedbackTable.lessonId], this[FeedbackTable.studentAccountId], this[FeedbackTable.mood],
-        this[FeedbackTable.difficulty], this[FeedbackTable.comment], this[FeedbackTable.createdAt],
-        this[FeedbackTable.updatedAt],
-    )
+    private fun ResultRow.toFeedback() =
+        LessonFeedback(
+            this[FeedbackTable.lessonId],
+            this[FeedbackTable.studentAccountId],
+            this[FeedbackTable.mood],
+            this[FeedbackTable.difficulty],
+            this[FeedbackTable.comment],
+            this[FeedbackTable.createdAt],
+            this[FeedbackTable.updatedAt],
+        )
 }

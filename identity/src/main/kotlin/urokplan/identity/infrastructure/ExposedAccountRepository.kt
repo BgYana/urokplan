@@ -17,29 +17,34 @@ import java.util.UUID
 
 internal class ExposedAccountRepository : AccountRepository {
     override fun findCredentialsByLogin(login: String): AccountCredentials? {
-        val row = AccountsTable.selectAll().where { AccountsTable.login eq login }.singleOrNull()
-            ?: return null
+        val row =
+            AccountsTable.selectAll().where { AccountsTable.login eq login }.singleOrNull()
+                ?: return null
         return AccountCredentials(row.toAccount(loadRoles(row[AccountsTable.id])), row[AccountsTable.passwordHash])
     }
 
     override fun findById(id: UUID): Account? {
-        val row = AccountsTable.selectAll().where { AccountsTable.id eq id }.singleOrNull()
-            ?: return null
+        val row =
+            AccountsTable.selectAll().where { AccountsTable.id eq id }.singleOrNull()
+                ?: return null
         return row.toAccount(loadRoles(id))
     }
 
     override fun findByIds(ids: Set<UUID>): List<Account> {
         if (ids.isEmpty()) return emptyList()
         val rows = AccountsTable.selectAll().where { AccountsTable.id inList ids }.toList()
-        val rolesByAccount = AccountRolesTable.selectAll()
-            .where { AccountRolesTable.accountId inList ids }
-            .groupBy({ it[AccountRolesTable.accountId] }, { it[AccountRolesTable.role] })
+        val rolesByAccount =
+            AccountRolesTable
+                .selectAll()
+                .where { AccountRolesTable.accountId inList ids }
+                .groupBy({ it[AccountRolesTable.accountId] }, { it[AccountRolesTable.role] })
         return rows.map { row -> row.toAccount(rolesByAccount[row[AccountsTable.id]].orEmpty().toSet()) }
     }
 
     override fun findByPublicId(publicId: String): Account? {
-        val row = AccountsTable.selectAll().where { AccountsTable.publicId eq publicId }.singleOrNull()
-            ?: return null
+        val row =
+            AccountsTable.selectAll().where { AccountsTable.publicId eq publicId }.singleOrNull()
+                ?: return null
         return row.toAccount(loadRoles(row[AccountsTable.id]))
     }
 
@@ -76,21 +81,26 @@ internal class ExposedAccountRepository : AccountRepository {
     }
 
     private fun loadRoles(accountId: UUID): Set<AccountRole> =
-        AccountRolesTable.selectAll()
+        AccountRolesTable
+            .selectAll()
             .where { AccountRolesTable.accountId eq accountId }
             .mapTo(linkedSetOf()) { it[AccountRolesTable.role] }
 
-    private fun ResultRow.toAccount(roles: Set<AccountRole>) = Account(
-        id = this[AccountsTable.id],
-        publicId = this[AccountsTable.publicId],
-        login = this[AccountsTable.login],
-        displayName = this[AccountsTable.displayName],
-        roles = roles,
-        createdAt = this[AccountsTable.createdAt],
-        billingTimeZone = this[AccountsTable.billingTimeZone],
-    )
+    private fun ResultRow.toAccount(roles: Set<AccountRole>) =
+        Account(
+            id = this[AccountsTable.id],
+            publicId = this[AccountsTable.publicId],
+            login = this[AccountsTable.login],
+            displayName = this[AccountsTable.displayName],
+            roles = roles,
+            createdAt = this[AccountsTable.createdAt],
+            billingTimeZone = this[AccountsTable.billingTimeZone],
+        )
 
-    override fun updateBillingTimeZone(accountId: UUID, billingTimeZone: String): Account {
+    override fun updateBillingTimeZone(
+        accountId: UUID,
+        billingTimeZone: String,
+    ): Account {
         AccountsTable.update({ AccountsTable.id eq accountId }) {
             it[AccountsTable.billingTimeZone] = billingTimeZone
         }

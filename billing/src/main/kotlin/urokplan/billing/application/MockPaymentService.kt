@@ -13,10 +13,11 @@ internal class MockPaymentService(
         providerPaymentId: String,
         outcome: MockPaymentOutcome,
     ): PaymentView {
-        val payment = transactions.inTransaction {
-            repository.findPaymentByProviderId(providerName, providerPaymentId)
-        }
-            ?: throw BillingException("payment_not_found", BillingErrorKind.NOT_FOUND)
+        val payment =
+            transactions.inTransaction {
+                repository.findPaymentByProviderId(providerName, providerPaymentId)
+            }
+                ?: throw BillingException("payment_not_found", BillingErrorKind.NOT_FOUND)
         mockPaymentProvider.setPaymentResult(payment.providerPaymentId, outcome)
         return paymentResults.processPaymentResult(payment.id)
     }

@@ -1,0 +1,19 @@
+CREATE USER identity WITH PASSWORD 'identity';
+CREATE DATABASE identity_db OWNER identity;
+CREATE USER relationships WITH PASSWORD 'relationships';
+CREATE DATABASE relationships_db OWNER relationships;
+CREATE USER courses WITH PASSWORD 'courses';
+CREATE DATABASE courses_db OWNER courses;
+CREATE USER scheduling WITH PASSWORD 'scheduling';
+CREATE DATABASE scheduling_db OWNER scheduling;
+CREATE USER billing WITH PASSWORD 'billing';
+CREATE DATABASE billing_db OWNER billing;
+CREATE USER learning WITH PASSWORD 'learning';
+CREATE DATABASE learning_db OWNER learning;
+
+REVOKE CONNECT ON DATABASE identity_db FROM PUBLIC;
+REVOKE CONNECT ON DATABASE relationships_db FROM PUBLIC;
+REVOKE CONNECT ON DATABASE courses_db FROM PUBLIC;
+REVOKE CONNECT ON DATABASE scheduling_db FROM PUBLIC;
+REVOKE CONNECT ON DATABASE billing_db FROM PUBLIC;
+REVOKE CONNECT ON DATABASE learning_db FROM PUBLIC;

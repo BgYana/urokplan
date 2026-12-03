@@ -13,14 +13,21 @@ class SchedulingGroupScheduleUpdater(
     private val repository: SchedulingRepository,
     private val clock: Clock,
 ) : GroupScheduleUpdater {
-    override fun addStudentToFutureLessons(groupId: UUID, studentId: UUID, priceMinor: Long) {
+    override fun addStudentToFutureLessons(
+        groupId: UUID,
+        studentId: UUID,
+        priceMinor: Long,
+    ) {
         transactions.inTransaction {
             val lessons = repository.listFutureGroupLessons(groupId, clock.instant())
             if (lessons.isEmpty()) return@inTransaction
             repository.lockSchedules(setOf(studentId))
             if (lessons.any { lesson ->
                     repository.hasConflict(
-                        setOf(studentId), lesson.startsAt, lesson.endsAt, setOf(lesson.id),
+                        setOf(studentId),
+                        lesson.startsAt,
+                        lesson.endsAt,
+                        setOf(lesson.id),
                     )
                 }
             ) {
@@ -39,13 +46,19 @@ class SchedulingGroupScheduleUpdater(
         }
     }
 
-    override fun removeStudentFromFutureLessons(groupId: UUID, studentId: UUID) {
+    override fun removeStudentFromFutureLessons(
+        groupId: UUID,
+        studentId: UUID,
+    ) {
         transactions.inTransaction {
             repository.removeFutureGroupParticipants(groupId, studentId, clock.instant())
         }
     }
 
-    override fun removeStudentFromCourseFutureGroupLessons(courseId: UUID, studentId: UUID) {
+    override fun removeStudentFromCourseFutureGroupLessons(
+        courseId: UUID,
+        studentId: UUID,
+    ) {
         transactions.inTransaction {
             repository.removeFutureCourseGroupParticipants(courseId, studentId, clock.instant())
         }

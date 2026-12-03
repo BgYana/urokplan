@@ -10,4 +10,5 @@ data class LessonParticipant(
     val attendance: AttendanceStatus,
     val attendanceUpdatedAt: Instant? = null,
     val attendanceUpdatedBy: UUID? = null,
+    val attendanceVersion: Long = 0,
 )

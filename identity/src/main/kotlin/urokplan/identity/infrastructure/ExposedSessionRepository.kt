@@ -21,17 +21,23 @@ internal class ExposedSessionRepository : SessionRepository {
         }
     }
 
-    override fun findValidByTokenHash(tokenHash: String, now: Instant): Session? =
-        SessionsTable.selectAll()
+    override fun findValidByTokenHash(
+        tokenHash: String,
+        now: Instant,
+    ): Session? =
+        SessionsTable
+            .selectAll()
             .where {
                 (SessionsTable.tokenHash eq tokenHash) and
                     (SessionsTable.revokedAt.isNull()) and
                     (SessionsTable.expiresAt greater now)
-            }
-            .singleOrNull()
+            }.singleOrNull()
             ?.toSession()
 
-    override fun revoke(sessionId: UUID, revokedAt: Instant) {
+    override fun revoke(
+        sessionId: UUID,
+        revokedAt: Instant,
+    ) {
         SessionsTable.update({
             (SessionsTable.id eq sessionId) and SessionsTable.revokedAt.isNull()
         }) {
@@ -39,11 +45,12 @@ internal class ExposedSessionRepository : SessionRepository {
         }
     }
 
-    private fun ResultRow.toSession() = Session(
-        id = this[SessionsTable.id],
-        accountId = this[SessionsTable.accountId],
-        tokenHash = this[SessionsTable.tokenHash],
-        createdAt = this[SessionsTable.createdAt],
-        expiresAt = this[SessionsTable.expiresAt],
-    )
+    private fun ResultRow.toSession() =
+        Session(
+            id = this[SessionsTable.id],
+            accountId = this[SessionsTable.accountId],
+            tokenHash = this[SessionsTable.tokenHash],
+            createdAt = this[SessionsTable.createdAt],
+            expiresAt = this[SessionsTable.expiresAt],
+        )
 }

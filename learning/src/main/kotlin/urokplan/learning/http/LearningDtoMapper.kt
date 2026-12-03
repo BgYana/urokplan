@@ -15,39 +15,84 @@ import urokplan.learning.application.SubmissionView
 import java.time.Instant
 import java.util.UUID
 
-internal fun CreateAssignmentRequest.toCommand() = CreateAssignmentCommand(
-    UUID.fromString(lessonId), text, links, deadline?.let(Instant::parse), targetStudentPublicIds,
-)
+internal fun CreateAssignmentRequest.toCommand() =
+    CreateAssignmentCommand(
+        UUID.fromString(lessonId),
+        text,
+        links,
+        deadline?.let(Instant::parse),
+        targetStudentPublicIds,
+    )
 
 internal fun SaveDraftRequest.toCommand() = SaveDraftCommand(text, links)
-internal fun ReviewSubmissionRequest.toCommand() = ReviewSubmissionCommand(
-    ReviewDecision.valueOf(decision), comment, score,
-)
+
+internal fun ReviewSubmissionRequest.toCommand() =
+    ReviewSubmissionCommand(
+        ReviewDecision.valueOf(decision),
+        comment,
+        score,
+    )
+
 internal fun AssessmentRequest.toCommand() = AssessmentCommand(score, comment)
+
 internal fun FeedbackRequest.toCommand() = FeedbackCommand(mood, difficulty, comment)
 
-internal fun AssignmentView.toResponse() = AssignmentResponse(
-    id.toString(), lessonId.toString(), text, links, deadline?.toString(), overdue, createdAt.toString(),
-    students.map(AssignmentStudentView::toResponse),
-)
+internal fun AssignmentView.toResponse() =
+    AssignmentResponse(
+        id.toString(),
+        lessonId.toString(),
+        text,
+        links,
+        deadline?.toString(),
+        overdue,
+        createdAt.toString(),
+        students.map(AssignmentStudentView::toResponse),
+    )
 
-internal fun AssignmentStudentView.toResponse() = AssignmentStudentResponse(
-    studentPublicId, studentDisplayName, submissions.map(SubmissionView::toResponse),
-)
+internal fun AssignmentStudentView.toResponse() =
+    AssignmentStudentResponse(
+        studentPublicId,
+        studentDisplayName,
+        submissions.map(SubmissionView::toResponse),
+    )
 
-internal fun SubmissionView.toResponse() = SubmissionResponse(
-    id.toString(), attemptNumber, text, links, status.name, submittedAt?.toString(), submittedLate,
-    reviewComment, score, reviewedAt?.toString(),
-)
+internal fun SubmissionView.toResponse() =
+    SubmissionResponse(
+        id.toString(),
+        attemptNumber,
+        text,
+        links,
+        status.name,
+        submittedAt?.toString(),
+        submittedLate,
+        reviewComment,
+        score,
+        reviewedAt?.toString(),
+    )
 
-internal fun AssessmentSummaryView.toResponse() = AssessmentSummaryResponse(
-    studentPublicId, averageScore, assessments.map(AssessmentView::toResponse),
-)
+internal fun AssessmentSummaryView.toResponse() =
+    AssessmentSummaryResponse(
+        studentPublicId,
+        averageScore,
+        assessments.map(AssessmentView::toResponse),
+    )
 
-private fun AssessmentView.toResponse() = AssessmentResponse(
-    id.toString(), lessonId.toString(), version, score, comment, createdAt.toString(),
-)
+private fun AssessmentView.toResponse() =
+    AssessmentResponse(
+        id.toString(),
+        lessonId.toString(),
+        version,
+        score,
+        comment,
+        createdAt.toString(),
+    )
 
-internal fun FeedbackView.toResponse() = FeedbackResponse(
-    studentPublicId, mood, difficulty, comment, createdAt.toString(), updatedAt.toString(),
-)
+internal fun FeedbackView.toResponse() =
+    FeedbackResponse(
+        studentPublicId,
+        mood,
+        difficulty,
+        comment,
+        createdAt.toString(),
+        updatedAt.toString(),
+    )
