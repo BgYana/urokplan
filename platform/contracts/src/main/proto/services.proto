@@ -1,0 +1,102 @@
+syntax = "proto3";
+
+package urokplan.rpc;
+option java_package = "urokplan.rpc";
+option java_multiple_files = true;
+
+import "google/protobuf/timestamp.proto";
+
+message Id { string value = 1; }
+message Ids { repeated string values = 1; }
+message Pair { string first = 1; string second = 2; }
+message Flag { bool value = 1; }
+message Empty {}
+message AccountMessage {
+  string id = 1;
+  string public_id = 2;
+  string display_name = 3;
+  repeated string roles = 4;
+  string billing_time_zone = 5;
+}
+message AccountResult { optional AccountMessage account = 1; }
+message AccountsResult { repeated AccountMessage accounts = 1; }
+message SessionResult {
+  string session_id = 1;
+  optional AccountMessage account = 2;
+}
+message CourseMessage {
+  string id = 1;
+  string teacher_id = 2;
+  string format = 3;
+  string title = 4;
+  optional string call_link = 5;
+}
+message CourseResult { optional CourseMessage course = 1; }
+message EnrollmentMessage {
+  string course_id = 1;
+  string student_id = 2;
+  int64 price_minor = 3;
+}
+message EnrollmentResult { optional EnrollmentMessage enrollment = 1; }
+message EnrollmentsResult { repeated EnrollmentMessage enrollments = 1; }
+message GroupMessage {
+  string id = 1;
+  string course_id = 2;
+  optional string call_link = 3;
+  repeated string student_ids = 4;
+}
+message GroupResult { optional GroupMessage group = 1; }
+message ParticipantMessage {
+  string student_id = 1;
+  int64 price_minor = 2;
+  string attendance = 3;
+  int64 attendance_version = 4;
+}
+message LessonMessage {
+  string id = 1;
+  string course_id = 2;
+  string teacher_id = 3;
+  google.protobuf.Timestamp starts_at = 4;
+  google.protobuf.Timestamp ends_at = 5;
+  string status = 6;
+  repeated ParticipantMessage participants = 7;
+}
+message LessonResult { optional LessonMessage lesson = 1; }
+message LessonsResult { repeated LessonMessage lessons = 1; }
+message GroupScheduleCommand {
+  string operation_id = 1;
+  string kind = 2;
+  string target_id = 3;
+  string student_id = 4;
+  int64 price_minor = 5;
+}
+message AttendanceEvent {
+  string event_id = 1;
+  int32 schema_version = 2;
+  google.protobuf.Timestamp occurred_at = 3;
+  LessonMessage lesson = 4;
+  ParticipantMessage participant = 5;
+  string actor_id = 6;
+}
+
+service IdentityRpc {
+  rpc FindAccount(Id) returns (AccountResult);
+  rpc FindAccounts(Ids) returns (AccountsResult);
+  rpc ResolveSession(Id) returns (SessionResult);
+}
+service RelationshipsRpc {
+  rpc HasLearningConnection(Pair) returns (Flag);
+  rpc GuardianStudents(Id) returns (Ids);
+}
+service CoursesRpc {
+  rpc FindCourse(Id) returns (CourseResult);
+  rpc FindEnrollment(Pair) returns (EnrollmentResult);
+  rpc FindActiveEnrollment(Pair) returns (EnrollmentResult);
+  rpc ActiveEnrollments(Id) returns (EnrollmentsResult);
+  rpc FindGroup(Id) returns (GroupResult);
+}
+service SchedulingRpc {
+  rpc FindLesson(Id) returns (LessonResult);
+  rpc ParticipantLessons(Pair) returns (LessonsResult);
+  rpc ApplyGroupChange(GroupScheduleCommand) returns (Empty);
+}
