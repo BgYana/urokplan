@@ -1,0 +1,7 @@
+databaseChangeLog:
+  - include:
+      file: db/changelog/courses/001-courses.sql
+  - include:
+      file: db/changelog/courses/002-group-operations.sql
+  - include:
+      file: db/changelog/courses/003-group-operation-attempts.sql

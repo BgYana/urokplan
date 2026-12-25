@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Банк · УрокПлан</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="bank.js" defer></script>
+</head>
+<body>
+  <main>
+    <header><span class="badge">УрокПлан · платежи</span><h1>Банк</h1>
+      <p>Подтверждение платежей за занятия</p></header>
+    <section class="toolbar"><h2>Ожидают подтверждения</h2><button id="refresh">Обновить</button></section>
+    <p id="message" role="status" aria-live="polite"></p>
+    <section id="payments" aria-label="Платежи"></section>
+  </main>
+</body>
+</html>
