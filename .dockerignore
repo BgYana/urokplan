@@ -1,4 +1,6 @@
 .git
+client
+screens
 .gradle
 **/.gradle
 **/build

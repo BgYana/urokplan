@@ -1,4 +1,6 @@
 # Gradle and Kotlin caches
+**/local.properties
+**/captures/
 .gradle/
 .kotlin/
 **/build/

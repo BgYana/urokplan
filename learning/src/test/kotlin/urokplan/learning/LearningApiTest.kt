@@ -45,6 +45,7 @@ import urokplan.learning.http.AssignmentResponse
 import urokplan.learning.http.CreateAssignmentRequest
 import urokplan.learning.http.FeedbackRequest
 import urokplan.learning.http.FeedbackResponse
+import urokplan.learning.http.LearningErrorResponse
 import urokplan.learning.http.ReviewSubmissionRequest
 import urokplan.learning.http.SaveDraftRequest
 import urokplan.learning.http.SubmissionResponse
@@ -137,6 +138,25 @@ class LearningApiTest {
                         setBody(SaveDraftRequest("First answer"))
                     }.body<SubmissionResponse>()
             assertEquals("DRAFT", draft.status)
+            for (token in listOf(fixture.teacherToken, fixture.parentToken)) {
+                val hidden = client.get("/api/assignments/${assignment.id}") { bearer(token) }.body<AssignmentResponse>()
+                assertTrue(
+                    hidden.students
+                        .single()
+                        .submissions
+                        .isEmpty(),
+                )
+            }
+            val ownDraft =
+                client.get("/api/assignments/${assignment.id}") { bearer(fixture.studentToken) }.body<AssignmentResponse>()
+            assertEquals(
+                draft.id,
+                ownDraft.students
+                    .single()
+                    .submissions
+                    .single()
+                    .id,
+            )
             val submitted =
                 client
                     .post("/api/assignments/${assignment.id}/submissions") {
@@ -157,6 +177,15 @@ class LearningApiTest {
                         setBody(SaveDraftRequest("Corrected answer"))
                     }.body<SubmissionResponse>()
             assertEquals(2, secondDraft.attemptNumber)
+            val teacherView =
+                client.get("/api/assignments/${assignment.id}") { bearer(fixture.teacherToken) }.body<AssignmentResponse>()
+            assertEquals(
+                listOf("REVISION_REQUESTED"),
+                teacherView.students
+                    .single()
+                    .submissions
+                    .map { it.status },
+            )
             val second =
                 client
                     .post("/api/assignments/${assignment.id}/submissions") {

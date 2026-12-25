@@ -9,6 +9,13 @@ internal class MockPaymentService(
     private val paymentResults: PaymentResultHandler,
     private val providerName: String,
 ) : MockPaymentUseCases {
+    override fun listPendingPayments(): List<PendingPaymentView> =
+        transactions.inTransaction {
+            repository.listPendingPayments(providerName).map {
+                PendingPaymentView(it.id, it.providerPaymentId, it.amountMinor, it.units, it.createdAt)
+            }
+        }
+
     override fun resolvePayment(
         providerPaymentId: String,
         outcome: MockPaymentOutcome,

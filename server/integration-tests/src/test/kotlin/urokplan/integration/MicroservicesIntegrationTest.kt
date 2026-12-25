@@ -207,7 +207,7 @@ class MicroservicesIntegrationTest {
                     assertEquals("schedule_conflict", conflict.text("code"))
                     assertEquals(0, countWhere("courses", "courses.group_memberships", "group_id='$groupId' AND status='ACTIVE'"))
                     request("scheduling", "POST", "/api/lessons/$conflictingLesson/cancel", """{"scope":"THIS"}""", secondToken)
-                    // Scheduling commits but the reply is lost. Recreate the recovery worker as after a courses restart.
+                    // Simulate a courses restart after scheduling commits and loses its reply.
                     groups.close()
                     loseGroupResponse.set(true)
                     val accepted = request("courses", "POST", "/api/groups/$groupId/members", """{"studentPublicId":"$studentPublicId"}""", teacherToken, 202)
@@ -241,7 +241,7 @@ class MicroservicesIntegrationTest {
                                 startAutomatically = false,
                             ),
                         )
-                    // DELETE routes normally return 204, but must also preserve the accepted-operation receipt.
+                    // DELETE must preserve the receipt instead of always returning 204.
                     loseGroupResponse.set(true)
                     val removal = request("courses", "DELETE", "/api/groups/$groupId/members/$studentPublicId", token = teacherToken, expected = 202)
                     val removalUrl = removal.text("statusUrl")
@@ -262,11 +262,11 @@ class MicroservicesIntegrationTest {
                     clock.current = Instant.parse("2026-01-03T00:00:00Z")
                     request("learning", "PUT", "/api/lessons/$lessonId/participants/$studentPublicId/assessment", """{"score":8,"comment":"Good"}""", teacherToken)
 
-                    // Publisher is deliberately stopped: the REST transaction must still persist the outbox.
+                    // With the publisher stopped, the REST transaction still writes the outbox.
                     request("scheduling", "PUT", "/api/lessons/$lessonId/participants/$studentPublicId/attendance", """{"status":"PRESENT"}""", teacherToken)
                     assertEquals(1, sqlCount("scheduling", "scheduling.attendance_outbox"))
                     assertEquals(0, sqlCount("billing", "billing.processed_events"))
-                    // An unreachable broker must not mark the event published or roll back attendance.
+                    // Broker failure leaves the event unpublished and attendance intact.
                     AttendancePublisher(scheduling.database, "localhost:${freePort()}", startAutomatically = false).use { unavailable ->
                         assertFails { unavailable.publishBatch() }
                     }
@@ -286,7 +286,7 @@ class MicroservicesIntegrationTest {
                         KafkaProducer<String, ByteArray>(KafkaSettings.producer(kafka.bootstrapServers)).use {
                             it.send(ProducerRecord(KafkaSettings.ATTENDANCE_TOPIC, "$courseId:$studentId", firstEvent.toByteArray())).get()
                         }
-                        // A newer gRPC snapshot can overtake Kafka. An older event must not undo its refund.
+                        // An older Kafka event must not undo a newer gRPC refund.
                         publisher.close()
                         request("scheduling", "PUT", "/api/lessons/$lessonId/participants/$studentPublicId/attendance", """{"status":"EXCUSED_ABSENCE"}""", teacherToken)
                         request("billing", "GET", "/api/courses/$courseId/students/$studentPublicId/payment-summary", token = studentToken)
@@ -307,12 +307,12 @@ class MicroservicesIntegrationTest {
                         publisher.close()
                     }
 
-                    // Identity transport failure must be 503 rather than 401 or an empty successful response.
+                    // Identity outage returns 503, not 401 or an empty success.
                     identity.close()
                     val started = System.nanoTime()
                     request("courses", "GET", "/api/courses", token = teacherToken, expected = 503)
                     assertTrue(Duration.ofNanos(System.nanoTime() - started) < Duration.ofSeconds(5))
-                    // The schema named after its DB user now exists. Restart must reuse public migration history.
+                    // Restart reuses public migration history despite the user-named schema.
                     ServiceRuntime(
                         "identity",
                         DatabaseConfig("jdbc:postgresql://${postgres.host}:${postgres.firstMappedPort}/identity_db", "identity", "identity", 3),

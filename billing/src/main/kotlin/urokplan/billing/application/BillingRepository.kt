@@ -39,6 +39,8 @@ interface BillingRepository {
 
     fun findPaymentForUpdate(id: UUID): Payment?
 
+    fun listPendingPayments(providerName: String): List<Payment>
+
     fun resolvePayment(
         id: UUID,
         status: PaymentStatus,

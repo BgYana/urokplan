@@ -33,6 +33,7 @@ internal class LearningService(
         val lesson = requireLesson(command.lessonId)
         if (lesson.teacherId != actorId) forbidden("lesson_teacher_required")
         if (lesson.status == LessonStatus.CANCELLED) conflict("lesson_cancelled")
+        if (lesson.endsAt <= clock.instant()) conflict("lesson_finished")
         val text = command.text.trim()
         if (text.isEmpty()) badRequest("assignment_text_required")
         val links = validateLinks(command.links)
@@ -298,6 +299,7 @@ internal class LearningService(
         val submissions =
             transactions
                 .inTransaction { repository.listSubmissions(id, visibleIds) }
+                .filter { it.status != SubmissionStatus.DRAFT || it.studentAccountId == actorId }
                 .groupBy { it.studentAccountId }
         return AssignmentView(
             id,

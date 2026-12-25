@@ -963,9 +963,43 @@ paths:
                 $ref: "#/components/schemas/PaymentResponse"
         "404":
           $ref: "#/components/responses/NotFound"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+  /api/mock-payments/pending:
+    servers:
+      - url: http://127.0.0.1:8081
+    get:
+      summary: Ожидающие платежи учебного банка (только локальный порт 8081)
+      operationId: listPendingMockPayments
+      responses:
+        "200":
+          description: Платежи mock-провайдера со статусом PENDING
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [paymentId, providerPaymentId, amountMinor, units, createdAt]
+                  properties:
+                    paymentId:
+                      type: string
+                      format: uuid
+                    providerPaymentId:
+                      type: string
+                    amountMinor:
+                      type: integer
+                      format: int64
+                    units:
+                      type: integer
+                    createdAt:
+                      type: string
+                      format: date-time
   /api/mock-payments/{providerPaymentId}/result:
+    servers:
+      - url: http://127.0.0.1:8081
     post:
-      summary: Имитировать результат mock-провайдера
+      summary: Имитировать результат mock-провайдера (только локальный порт 8081)
       operationId: resolveMockPayment
       parameters:
         - name: providerPaymentId
@@ -1007,6 +1041,8 @@ paths:
                 $ref: "#/components/schemas/PaymentSummaryResponse"
         "403":
           $ref: "#/components/responses/Forbidden"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
   /api/courses/{courseId}/students/{studentPublicId}/payment-preview:
     post:
       summary: Рассчитать прогноз покупки без сохранения будущих распределений
@@ -1032,6 +1068,7 @@ paths:
   /api/assignments:
     post:
       summary: Создать домашнее задание
+      description: Новое задание можно выдать до окончания неотменённого занятия. После окончания возвращается 409 с кодом lesson_finished; ранее выданные задания остаются доступны.
       operationId: createAssignment
       security: [{bearerAuth: []}]
       requestBody:
@@ -1047,6 +1084,7 @@ paths:
               schema: {$ref: "#/components/schemas/AssignmentResponse"}
         "400": {$ref: "#/components/responses/BadRequest"}
         "403": {$ref: "#/components/responses/Forbidden"}
+        "409": {$ref: "#/components/responses/Conflict"}
     get:
       summary: Получить доступные домашние задания
       operationId: listAssignments
@@ -1296,6 +1334,16 @@ components:
         type: string
         format: uuid
   responses:
+    TooManyRequests:
+      description: Слишком частые запросы статуса или сводки оплаты; код too_many_requests
+      headers:
+        Retry-After:
+          description: Задержка перед повторной попыткой в секундах
+          schema: {type: integer, examples: [2]}
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"
     GroupOperationAccepted:
       description: >-
         Намерение сохранено, но окончательное выполнение ещё не подтверждено.

@@ -35,6 +35,8 @@ interface PaymentResultHandler {
 }
 
 interface MockPaymentUseCases {
+    fun listPendingPayments(): List<PendingPaymentView>
+
     fun resolvePayment(
         providerPaymentId: String,
         outcome: MockPaymentOutcome,

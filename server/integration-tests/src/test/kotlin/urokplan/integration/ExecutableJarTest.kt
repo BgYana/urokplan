@@ -19,7 +19,7 @@ class ExecutableJarTest {
             JarFile(jar).use { archive ->
                 assertEquals(mainClass, archive.manifest.mainAttributes.getValue("Main-Class"), service)
             }
-            // Deliberately exclude Gradle's test runtime: missing SPI descriptors only fail in the fat JAR.
+            // Run only the fat JAR so the test classpath cannot supply its SPI.
             URLClassLoader(arrayOf(jar.toURI().toURL()), ClassLoader.getPlatformClassLoader()).use { loader ->
                 loader.loadClass(mainClass).getMethod("main", Array<String>::class.java)
                 val registryType = loader.loadClass("io.grpc.NameResolverRegistry")

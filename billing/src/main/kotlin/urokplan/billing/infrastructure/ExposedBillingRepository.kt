@@ -116,6 +116,13 @@ class ExposedBillingRepository : BillingRepository {
             }.singleOrNull()
             ?.toPayment()
 
+    override fun listPendingPayments(providerName: String): List<Payment> =
+        PaymentsTable
+            .selectAll()
+            .where { (PaymentsTable.providerName eq providerName) and (PaymentsTable.status eq PaymentStatus.PENDING) }
+            .orderBy(PaymentsTable.createdAt)
+            .map(ResultRow::toPayment)
+
     override fun findPaymentForUpdate(id: UUID): Payment? =
         PaymentsTable
             .selectAll()

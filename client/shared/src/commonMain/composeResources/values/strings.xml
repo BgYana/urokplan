@@ -1,0 +1,7 @@
+<resources>
+    <string name="app_name">УрокПлан</string>
+    <string name="schedule">Расписание</string>
+    <string name="courses">Курсы</string>
+    <string name="assignments">Задания</string>
+    <string name="profile">Профиль</string>
+</resources>

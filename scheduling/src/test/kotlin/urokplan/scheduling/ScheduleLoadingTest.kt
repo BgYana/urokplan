@@ -26,7 +26,7 @@ class ScheduleLoadingTest {
                     val ids = List(4) { UUID.randomUUID() }.toSet()
                     val accountIds = setOf(UUID.randomUUID(), UUID.randomUUID())
                     val load = async { ScheduleDetailsLoader(rpc.reader).load(ids, accountIds) }
-                    // Receiving all five calls before replying proves overlap without a speed threshold.
+                    // All five calls arrive before any reply, proving overlap.
                     val courses = List(4) { rpc.courseCalls.receive() }
                     val accounts = rpc.accountCalls.receive()
                     assertEquals(ids, courses.map { it.id }.toSet())
